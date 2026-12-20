@@ -64,7 +64,7 @@ const shots={
   drop:['Notch Drop với ba cách gửi tệp','Thả tệp lên Notch rồi chọn cách gửi. Tệp chỉ bắt đầu truyền sau khi bạn chọn thiết bị và xác nhận kết nối.'],
   controls:['Trung tâm điều khiển trên Notch','Điều chỉnh âm lượng, chọn thiết bị âm thanh hoặc bật chế độ Không làm phiền ngay khi đang làm việc.'],
   clipboard:['Lịch sử sao chép và các mục đã ghim','Tìm nhanh văn bản, liên kết và ảnh trong lịch sử sao chép của Windows. Ghim tối đa 12 mục thường dùng.'],
-  gemini:['Khung hỏi đáp và dịch của Gemini','Gõ câu hỏi, giữ phím để nói hoặc khoanh một phần màn hình cần dịch. Cấu hình khóa API Gemini trong ứng dụng.'],
+  gemini:['Khung hỏi đáp và dịch của Gemini','Giữ Ctrl + Alt + G để hỏi hoặc yêu cầu mở bài hát trên YouTube. Bạn cũng có thể gõ lệnh và khoanh vùng màn hình để dịch.'],
   tools:['Các lựa chọn chụp ảnh và quay màn hình','Chọn màn hình, chụp một vùng hoặc quay toàn màn hình. Bạn có thể thu cả âm thanh hệ thống lẫn micrô.']
 };
 all('[data-shot]').forEach(b=>b.onclick=()=>{
