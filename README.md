@@ -2,7 +2,9 @@
 
 [Trang giới thiệu và bản dùng thử](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://tiemcuoimay2025.github.io/man-hinh-phu/downloads/Man-hinh-phu-Setup.exe) · [Các bản phát hành](https://github.com/tiemcuoimay2025/man-hinh-phu/releases)
 
-Ứng dụng Windows với bảng thông tin cho màn hình thứ hai và Notch ở mép trên. Bạn có thể theo dõi máy tính, thời tiết, VPS, hạn mức AI, điều khiển YouTube, hẹn giờ Pomodoro và chia sẻ tệp trong mạng LAN.
+[Xem Dashboard trên màn hình phụ](https://tiemcuoimay2025.github.io/man-hinh-phu/#dashboard) ở chế độ sáng hoặc tối. Chọn từng khối để xem lịch âm, thời tiết, Pomodoro, hiệu năng máy tính, hạn mức AI, VPS và YouTube. Ảnh giao diện dùng số liệu minh họa.
+
+Trên màn hình chính, bạn có thể dùng Notch để điều khiển nhạc, xem thông báo, dịch văn bản và chia sẻ tệp trong mạng LAN.
 
 ![Giao diện trang giới thiệu Màn hình phụ](assets/preview.jpg)
 

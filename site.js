@@ -141,3 +141,35 @@ seek.oninput=()=>{const run=playing;const pos=Number(seek.value);stopSound();off
 window.addEventListener('pagehide',stopSound);
 
 
+
+// Dashboard previews use the same portrait capture for the full view and each detail.
+const viewer=$('#full-dashboard'), themeButtons=all('[data-theme]'), areas=all('[data-area]');
+themeButtons.forEach(btn=>btn.onclick=()=>{
+  const theme=btn.dataset.theme;
+  themeButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
+  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp');
+});
+function showArea(btn){
+  areas.forEach(b=>b.setAttribute('aria-pressed',b===btn));
+  const crop=$('.crop'), name=btn.querySelector('b').textContent;
+  crop.dataset.zone=btn.dataset.area;
+  crop.querySelector('img').alt='Dashboard · '+name;
+  $('#zone-label').textContent=name;
+  $('#zone-description').textContent=btn.querySelector('small').textContent;
+}
+areas.forEach(btn=>btn.onclick=()=>{
+  showArea(btn);
+  if(!reduce)$('.crop').animate([{opacity:.4,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:230,easing:'ease-out'});
+});
+showArea(areas[0]);
+all('[data-enlarge]').forEach(btn=>btn.onclick=()=>{
+  viewer.showModal();
+  viewer.scrollTop=0;
+  $('.close-viewer').focus({preventScroll:true});
+});
+$('.close-viewer').onclick=()=>viewer.close();
+viewer.addEventListener('click',e=>{
+  if(e.target!==viewer)return;
+  const rect=viewer.getBoundingClientRect();
+  if(e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom)viewer.close();
+});

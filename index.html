@@ -4,19 +4,20 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#073eaa">
-<title>Màn hình phụ — Notch và bảng thông tin cho Windows</title>
-<meta name="description" content="Điều khiển nhạc, hẹn giờ, dịch màn hình và gửi tệp qua LAN ngay trên Notch. Bảng thông tin cho màn hình thứ hai trên Windows 10 và 11.">
+<title>Màn hình phụ — Dashboard và Notch cho Windows</title>
+<meta name="description" content="Biến màn hình thứ hai thành Dashboard dọc với lịch âm, thời tiết, chỉ số máy tính, VPS và hạn mức AI. Điều khiển nhạc, hẹn giờ và gửi tệp trên Notch.">
 <link rel="canonical" href="https://tiemcuoimay2025.github.io/man-hinh-phu/">
-<meta property="og:title" content="Màn hình phụ — Một Notch nhỏ. Cả góc làm việc.">
-<meta property="og:description" content="Dùng thử Notch ngay trên web và tải bản Windows 10, 11 miễn phí.">
+<meta property="og:title" content="Màn hình phụ — Dashboard và Notch cho Windows">
+<meta property="og:description" content="Xem Dashboard dọc ở giao diện sáng và tối, dùng thử Notch và tải ứng dụng Windows 10, 11 miễn phí.">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="vi_VN">
-<meta property="og:image" content="https://tiemcuoimay2025.github.io/man-hinh-phu/assets/preview.jpg">
+<meta property="og:image" content="https://tiemcuoimay2025.github.io/man-hinh-phu/assets/preview.jpg?v=dashboard1">
 <link rel="icon" href="assets/app.ico">
 <link rel="preload" href="assets/alps.webp" as="image">
 <link rel="preload" href="assets/BeVietnamPro-SemiBold.ttf" as="font" crossorigin>
-<link rel="stylesheet" href="site.css">
-<script defer src="site.js"></script>
+<link rel="preload" href="assets/public-dashboard-dark.webp" as="image">
+<link rel="stylesheet" href="site.css?v=dashboard1">
+<script defer src="site.js?v=dashboard1"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none" aria-hidden="true">
@@ -39,23 +40,35 @@
 <symbol id="spark" viewBox="0 0 24 24"><path d="m11 3 2.5 7L21 13l-7.5 2.5L11 23l-2.5-7.5L1 13l7.5-3zM20 1v5m-2.5-2.5h5"/></symbol>
 <symbol id="clip" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="5" rx="1.5"/><path d="M8 4H5q-1 0-1 2v14q0 2 2 2h12q2 0 2-2V6q0-2-2-2h-2m-8 8h8m-8 4h6"/></symbol>
 <symbol id="menu" viewBox="0 0 24 24"><path d="M3 7h18M3 17h18"/></symbol>
+<symbol id="zoom" viewBox="0 0 24 24"><path d="M4 9V4h5m6 0h5v5m0 6v5h-5M9 20H4v-5"/></symbol>
+<symbol id="sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></symbol>
+<symbol id="moon" viewBox="0 0 24 24"><path d="M20.8 14.5A9 9 0 0 1 9.5 3.2a9 9 0 1 0 11.3 11.3Z"/></symbol>
+<symbol id="close" viewBox="0 0 24 24"><path d="m5 5 14 14M19 5 5 19"/></symbol>
 </svg>
 <main>
 <section class="hero" id="dau-trang">
 <header class="wrap">
 <a class="brand" href="#dau-trang"><img src="assets/app.ico" alt="" width="36" height="36">Màn hình phụ</a>
-<nav aria-label="Điều hướng" id="links"><a href="#tinh-nang">Tính năng</a><a href="#trai-nghiem">Trải nghiệm</a><a href="#cai-dat">Cài đặt</a><a href="#hoi-dap">Hỏi đáp</a></nav>
+<nav aria-label="Điều hướng" id="links"><a href="#dashboard">Dashboard</a><a href="#trai-nghiem">Thử Notch</a><a href="#tinh-nang">Tính năng</a><a href="#cai-dat">Cài đặt</a><a href="#hoi-dap">Hỏi đáp</a></nav>
 <div class="nav-actions"><a class="repo" href="https://github.com/tiemcuoimay2025/man-hinh-phu" aria-label="Trang phát hành trên GitHub"><svg><use href="#code"/></svg></a>
 <a class="nav-download" href="downloads/Man-hinh-phu-Setup.exe" download>Tải xuống <svg><use href="#down"/></svg></a>
 <button class="mobile" aria-controls="links" aria-label="Mở menu" aria-expanded="false"><svg><use href="#menu"/></svg></button></div>
 </header>
 <div class="snow" aria-hidden="true"></div>
+<div class="wrap showcase">
 <div class="hero-copy">
 <a class="badge" href="https://github.com/tiemcuoimay2025/man-hinh-phu/releases/tag/v1.0.1"><i></i>Phiên bản 1.0.1<span></span>Đã có Notch Drop<svg><use href="#arrow"/></svg></a>
-<h1>Một Notch nhỏ.<br>Cả góc làm việc.</h1>
-<p>Điều khiển nhạc, hẹn giờ và gửi tệp ngay trên Notch.<br class="wide"> Theo dõi máy tính, VPS và hạn mức AI trên màn hình phụ.</p>
+<h1>Dashboard và Notch<br>cho Windows.</h1>
+<p>Biến màn hình thứ hai thành bảng theo dõi máy tính, VPS và hạn mức AI. Điều khiển nhạc, hẹn giờ và gửi tệp từ Notch trên màn hình chính.</p>
+<div class="hero-actions">
 <a class="cta" href="downloads/Man-hinh-phu-Setup.exe" download><svg><use href="#win"/></svg>Tải cho Windows</a>
+<a class="explore" href="#dashboard">Xem Dashboard <svg><use href="#arrow"/></svg></a>
+</div>
 <div class="meta">Miễn phí <i></i>Windows 10 &amp; 11 <i></i>64-bit <i></i>830 KB</div>
+</div>
+<div class="hero-board">
+<button class="monitor" data-enlarge aria-label="Phóng to toàn bộ Dashboard màn hình phụ"><img data-board src="assets/public-dashboard-dark.webp" width="1215" height="2160" alt="Dashboard dọc với đồng hồ, lịch âm, thời tiết, Pomodoro, máy tính, hạn mức AI, VPS và YouTube" fetchpriority="high"><span><svg><use href="#zoom"/></svg></span></button>
+<div class="board-options"><button type="button" data-theme="dark" aria-pressed="true"><svg><use href="#moon"/></svg>Tối</button><button type="button" data-theme="light" aria-pressed="false"><svg><use href="#sun"/></svg>Sáng</button><button data-enlarge aria-label="Phóng to Dashboard"><svg><use href="#zoom"/></svg>Phóng to</button></div>
 </div>
 <div class="demo" id="trai-nghiem">
 <div class="island" aria-label="Bản dùng thử Notch trên web">
@@ -83,12 +96,39 @@
 </div></div>
 <p class="demo-tip"><svg viewBox="0 0 24 24"><path d="m4 3 6 17 3-7 7-3L4 3Zm9 10 7 7"/></svg> Bấm các biểu tượng để thử Notch</p>
 </div>
+</div>
 </section>
 
+<section class="dashboard wrap" id="dashboard">
+<div class="board-copy">
+<span class="kicker">Dashboard · Màn hình phụ</span>
+<h2>Chọn thông tin bạn muốn theo dõi.</h2>
+<p>Đặt Dashboard trên màn hình dọc. Vào <strong>Cài đặt → Màn hình phụ</strong> để bật hoặc tắt từng khối. Bố cục tự điều chỉnh theo lựa chọn của bạn.</p>
+</div>
+<div class="board-tabs" role="group" aria-label="Chọn khối trên Dashboard">
+<button data-area="day" aria-pressed="true"><svg><use href="#clock"/></svg><span><b>Thời gian và thời tiết</b><small>Xem lịch âm Việt Nam, tiến độ ngày, thời tiết tại vị trí đã ghim và thời gian còn lại của phiên Pomodoro.</small></span></button>
+<button data-area="pc" aria-pressed="false"><svg><use href="#display"/></svg><span><b>Hiệu năng máy tính</b><small>Theo dõi CPU, RAM, GPU, nhiệt độ, dung lượng ổ đĩa và tốc độ mạng khi làm việc.</small></span></button>
+<button data-area="ai" aria-pressed="false"><svg><use href="#spark"/></svg><span><b>Hạn mức AI</b><small>Xem hạn mức còn lại của Claude Code, Codex và Gemini qua Antigravity sau khi kết nối từng nguồn.</small></span></button>
+<button data-area="vps" aria-pressed="false"><svg><use href="#switch"/></svg><span><b>VPS và YouTube</b><small>Kiểm tra tài nguyên và dịch vụ trên VPS qua SSH hoặc URL JSON. Tìm và phát nhạc ở khung bên cạnh.</small></span></button>
+</div>
+<div class="board-detail">
+<div class="board-bar"><div class="board-options"><button type="button" data-theme="dark" aria-pressed="true"><svg><use href="#moon"/></svg>Tối</button><button type="button" data-theme="light" aria-pressed="false"><svg><use href="#sun"/></svg>Sáng</button></div>
+<button class="view-all" data-enlarge><svg><use href="#zoom"/></svg>Xem toàn bảng</button></div>
+<div class="crop-space"><div class="crop" data-zone="day"><img data-board src="assets/public-dashboard-dark.webp" width="1215" height="2160" alt="Đồng hồ, lịch âm, thời tiết và bộ đếm Pomodoro"></div></div>
+<div class="caption"><span id="zone-label" aria-live="polite">Thời gian và thời tiết</span><span>Số liệu minh họa</span></div>
+<p id="zone-description" aria-live="polite"></p>
+</div>
+</section>
+<dialog id="full-dashboard" aria-label="Dashboard màn hình phụ">
+<div class="viewer-bar"><div class="board-options"><button type="button" data-theme="dark" aria-pressed="true"><svg><use href="#moon"/></svg>Tối</button><button type="button" data-theme="light" aria-pressed="false"><svg><use href="#sun"/></svg>Sáng</button></div>
+<button class="close-viewer" aria-label="Đóng ảnh"><svg><use href="#close"/></svg></button></div>
+<img data-board src="assets/public-dashboard-dark.webp" width="1215" height="2160" alt="Toàn bộ giao diện Dashboard, dữ liệu minh họa">
+<p>Dashboard dọc · Số liệu minh họa</p>
+</dialog>
 <section class="section wrap" id="tinh-nang">
 <div class="heading"><span>Tính năng</span><h2>Ít phải chuyển cửa sổ hơn.</h2><p>Giữ công việc trên màn hình chính. Đưa những thứ bạn hay xem sang màn hình bên cạnh hoặc lên Notch.</p></div>
 <div class="features">
-<article><svg><use href="#display"/></svg><h3>Bảng thông tin riêng</h3><p>Xem giờ, lịch âm, thời tiết và nhiệt độ máy. Chọn từng khối cho màn hình dọc, từ CPU, RAM đến VPS và hạn mức AI.</p></article>
+<article><svg><use href="#display"/></svg><h3>Hai màn hình, hai vai trò</h3><p>Để Dashboard trên màn hình dọc và Notch trên màn hình chính. Nhấn F10 để đổi màn hình cho bảng, F11 để bật hoặc tắt toàn màn hình.</p></article>
 <article><svg><use href="#music"/></svg><h3>Nhạc và Pomodoro</h3><p>Tìm bài trên YouTube, đổi nhạc và chỉnh âm lượng. Bắt đầu một phiên tập trung rồi xem thời gian còn lại ngay trên Notch.</p></article>
 <article><svg><use href="#share"/></svg><h3>Gửi tệp qua mạng LAN</h3><p>Kéo tệp lên Notch để gửi qua LocalSend, chia sẻ hai chiều bằng trình duyệt hoặc đưa mã QR cho điện thoại quét.</p></article>
 <article><svg><use href="#spark"/></svg><h3>Gemini và dịch màn hình</h3><p>Khoanh vùng để dịch, dán đoạn văn hoặc giữ phím để nói. Thêm khóa API Gemini của bạn trong Cài đặt để bắt đầu.</p></article>
@@ -98,7 +138,7 @@
 </section>
 
 <section class="tour"><div class="wrap tour-inner">
-<div class="tour-text"><span class="kicker">Giao diện ứng dụng</span><h2>Nhìn gần hơn.</h2>
+<div class="tour-text"><span class="kicker">Giao diện ứng dụng</span><h2>Bên trong Notch.</h2>
 <div class="tabs" role="group" aria-label="Ảnh giao diện">
 <button aria-pressed="true" data-shot="drop">Notch Drop</button>
 <button aria-pressed="false" data-shot="controls">Điều khiển</button>
@@ -116,13 +156,14 @@
 <ol>
 <li><h3>Tải và cài ứng dụng</h3><p>Mở <a href="downloads/Man-hinh-phu-Setup.exe" download>Man-hinh-phu-Setup.exe</a> trên Windows 10 phiên bản 2004 trở lên hoặc Windows 11, bản 64-bit.</p></li>
 <li><h3>Chọn màn hình</h3><p>Nếu có hai màn hình, nhấn <kbd>Win</kbd> + <kbd>P</kbd> rồi chọn <strong>Mở rộng</strong>. Nhấn <kbd>F10</kbd> để chuyển bảng sang màn hình bạn muốn.</p></li>
-<li><h3>Tùy chỉnh Notch</h3><p>Vào Cài đặt để ghim vị trí thời tiết và chọn tiện ích. Nhấn <kbd>F1</kbd> để mở lại hướng dẫn bất cứ lúc nào trong ứng dụng.</p></li>
+<li><h3>Chọn các khối hiển thị</h3><p>Vào Cài đặt → Màn hình phụ để tùy chỉnh Dashboard. Chọn vị trí Notch trong Tổng quan. Nhấn <kbd>F1</kbd> để xem hướng dẫn kết nối.</p></li>
 </ol>
 </section>
 
 <section class="faq wrap" id="hoi-dap">
 <div><span class="kicker">Hỏi đáp</span><h2>Bạn muốn biết thêm?</h2></div>
 <div class="answers">
+<details><summary>Làm sao để Dashboard hiển thị theo chiều dọc?</summary><p>Trong Cài đặt Windows → Hệ thống → Màn hình, chọn màn hình phụ rồi đặt Hướng màn hình thành Dọc. Nhấn Win + P và chọn Mở rộng. Mở ứng dụng, dùng F10 để chuyển Dashboard đến màn hình đó và F11 để bật toàn màn hình.</p></details>
 <details><summary>Chỉ có một màn hình thì dùng được không?</summary><p>Có. Bạn có thể dùng Notch ngay trên màn hình chính. Để chỉ hiện Notch, chọn một màn hình cụ thể cho Notch trong Cài đặt → Tổng quan rồi ẩn bảng vào khay hệ thống.</p></details>
 <details><summary>Cần cài gì cho YouTube và Gemini?</summary><p>Ứng dụng dùng .NET Framework 4.8. YouTube cần Microsoft Edge WebView2, có liên kết tải trong phần Hướng dẫn. Gemini cần khóa API riêng và có thể phát sinh phí theo tài khoản của bạn.</p></details>
 <details><summary>Máy nhận có phải cài LocalSend không?</summary><p>Chỉ khi chọn LocalSend. Với Web Drop, máy nhận mở địa chỉ trong trình duyệt và nhập mã 6 số. Với QR Drop, mở camera để quét mã. Máy gửi xác nhận kết nối trên Notch.</p></details>
@@ -130,7 +171,7 @@
 <details><summary>Cập nhật từ bản cũ như thế nào?</summary><p>Đợi phiên truyền tệp hoặc quay màn hình kết thúc. Nhấp phải biểu tượng Màn hình phụ cạnh đồng hồ Windows, chọn Thoát rồi chạy bộ cài mới vào thư mục đã cài trước đó. Xem <a href="https://github.com/tiemcuoimay2025/man-hinh-phu/releases/tag/v1.0.1">ghi chú phát hành và mã kiểm tra SHA-256</a>.</p></details>
 </div></section>
 
-<section class="end"><h2>Đưa Notch lên Windows.</h2><a class="cta" href="downloads/Man-hinh-phu-Setup.exe" download><svg><use href="#win"/></svg>Tải cho Windows</a><div class="meta">Bản 1.0.1 <i></i> 830 KB <i></i> Windows 10 &amp; 11 x64</div></section>
+<section class="end"><h2>Dashboard và Notch trong một ứng dụng.</h2><a class="cta" href="downloads/Man-hinh-phu-Setup.exe" download><svg><use href="#win"/></svg>Tải cho Windows</a><div class="meta">Bản 1.0.1 <i></i> 830 KB <i></i> Windows 10 &amp; 11 x64</div></section>
 </main>
 <footer class="wrap"><a class="brand" href="#dau-trang"><img width="30" height="30" src="assets/app.ico" alt="">Màn hình phụ</a><span>Phát triển bởi Minh Tâm Đoàn</span><a href="https://github.com/tiemcuoimay2025/man-hinh-phu/releases">GitHub Releases <svg><use href="#arrow"/></svg></a></footer>
 </body></html>
