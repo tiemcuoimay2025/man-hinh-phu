@@ -147,7 +147,7 @@ const viewer=$('#full-dashboard'), themeButtons=all('[data-theme]'), areas=all('
 themeButtons.forEach(btn=>btn.onclick=()=>{
   const theme=btn.dataset.theme;
   themeButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
-  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp?v=1.0.3');
+  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp?v=1.0.4');
 });
 function showArea(btn){
   areas.forEach(b=>b.setAttribute('aria-pressed',b===btn));
