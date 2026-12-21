@@ -219,10 +219,10 @@ h3{margin-top:0;font-size:19px}.heading{text-align:left}.heading p{text-wrap:ini
 .crop[data-zone=day] img{transform:translateY(-4.6%)}
 .crop[data-zone=pc]{aspect-ratio:540/191}
 .crop[data-zone=pc] img{transform:translateY(-25.1%)}
-.crop[data-zone=ai]{aspect-ratio:540/279}
-.crop[data-zone=ai] img{transform:translateY(-44.8%)}
-.crop[data-zone=vps]{aspect-ratio:540/233}
-.crop[data-zone=vps] img{transform:translateY(-73.55%)}
+.crop[data-zone=ai]{aspect-ratio:1215/506}
+.crop[data-zone=ai] img{transform:translateY(-44.86%)}
+.crop[data-zone=youtube]{aspect-ratio:1215/628}
+.crop[data-zone=youtube] img{transform:translateY(-68.35%)}
 .caption{font-size:12px;gap:10px;color:#536988;line-height:1.5}
 #zone-label{font-weight:600;color:#233e69}
 #full-dashboard{background:#111621;color:white;padding:0 12px 12px;border:1px solid #ffffff33;border-radius:21px;width:min(735px,96vw);max-width:none;max-height:94dvh;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#596579 #121723}
