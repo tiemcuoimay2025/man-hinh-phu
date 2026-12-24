@@ -61,6 +61,7 @@ $('#start').onclick=()=>{
 $('#reset-timer').onclick=()=>{deadline=0;remaining=1500;$('#start').textContent='Bắt đầu';$('#p-timer span').textContent='Phiên tập trung';updateTime()};
 updateTime();setInterval(updateTime,1000);
 const shots={
+  video:['Thư viện video YouTube với ô tìm kiếm, hàng đợi và danh sách đã lưu','Tìm video ngay trên Notch. Chọn Xem tại đây để xem trong thư viện hoặc nhấn Esc để đưa video về Dashboard hay Notch.'],
   drop:['Notch Drop với ba cách gửi tệp','Thả tệp lên Notch rồi chọn cách gửi. Tệp chỉ bắt đầu truyền sau khi bạn chọn thiết bị và xác nhận kết nối.'],
   controls:['Trung tâm điều khiển trên Notch','Điều chỉnh âm lượng, chọn thiết bị âm thanh hoặc bật chế độ Không làm phiền ngay khi đang làm việc.'],
   clipboard:['Lịch sử sao chép và các mục đã ghim','Tìm nhanh văn bản, liên kết và ảnh trong lịch sử sao chép của Windows. Ghim tối đa 12 mục thường dùng.'],
@@ -70,7 +71,7 @@ const shots={
 all('[data-shot]').forEach(b=>b.onclick=()=>{
   all('[data-shot]').forEach(el=>el.setAttribute('aria-pressed',b===el));
   const name=b.dataset.shot, img=$('#shot');
-  img.src='assets/'+name+'.webp';img.alt=shots[name][0];$('#description').textContent=shots[name][1];
+  img.src='assets/'+name+(name==='video'?'.png':'.webp');img.alt=shots[name][0];$('#description').textContent=shots[name][1];
   if(!reduce)img.animate([{opacity:.2,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:275,easing:'ease-out'});
 });
 // Short original instrumental sketches, synthesized on demand. No external player or tracking.
@@ -147,7 +148,7 @@ const viewer=$('#full-dashboard'), themeButtons=all('[data-theme]'), areas=all('
 themeButtons.forEach(btn=>btn.onclick=()=>{
   const theme=btn.dataset.theme;
   themeButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
-  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp?v=1.0.5');
+  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp?v=1.0.6');
 });
 function showArea(btn){
   areas.forEach(b=>b.setAttribute('aria-pressed',b===btn));

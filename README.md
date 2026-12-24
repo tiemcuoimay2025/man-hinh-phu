@@ -1,6 +1,6 @@
 # Màn hình phụ
 
-[Trang giới thiệu và bản dùng thử](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://tiemcuoimay2025.github.io/man-hinh-phu/downloads/Man-hinh-phu-Setup.exe?v=1.0.5) · [Các bản phát hành](https://github.com/tiemcuoimay2025/man-hinh-phu/releases)
+[Trang giới thiệu và bản dùng thử](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://tiemcuoimay2025.github.io/man-hinh-phu/downloads/Man-hinh-phu-Setup.exe?v=1.0.6) · [Các bản phát hành](https://github.com/tiemcuoimay2025/man-hinh-phu/releases)
 
 [Xem Dashboard trên màn hình phụ](https://tiemcuoimay2025.github.io/man-hinh-phu/#dashboard) ở chế độ sáng hoặc tối. Chọn từng khối để xem lịch âm, thời tiết, Pomodoro, hiệu năng máy tính, hạn mức AI, VPS và YouTube. Ảnh giao diện dùng số liệu minh họa.
 
@@ -8,7 +8,18 @@ Trên màn hình chính, bạn có thể dùng Notch để điều khiển nhạ
 
 ![Giao diện trang giới thiệu Màn hình phụ](assets/preview.jpg)
 
-## Điểm mới trong [bản 1.0.5](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/tag/v1.0.5)
+## Điểm mới trong [bản 1.0.6](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/tag/v1.0.6)
+
+- Nhấn **Ctrl + Alt + N** hoặc bấm ảnh, tên video hay kính lúp trên Notch. Bấm một kết quả để vừa xem vừa tìm tiếp. Nhấn **Enter** nếu muốn phát video rồi đóng cửa sổ tìm kiếm.
+- Chọn **Xem tại đây** để chuyển video đang phát vào thư viện. Ghim cửa sổ khi làm việc khác. Bấm biểu tượng màn hình hoặc nhấn **Esc** để đưa video về Dashboard hay Notch mà vẫn giữ vị trí phát.
+- Bấm **+** để xếp video vào hàng đợi. Chọn **Hàng đợi → Lưu danh sách**, đặt tên rồi mở lại trong **Đã lưu**. Chọn **Phát tất cả** để xem lần lượt hoặc **Thêm tất cả** để nối vào cuối hàng đợi.
+- Xem lại video trong **Gần đây**, **Yêu thích** và **Xem nhiều nhất**. Gợi ý dựa trên thư viện lưu trên máy. Lượt phát bắt đầu được tính từ bản 1.0.6.
+
+Một số video chỉ cho xem trên YouTube. Bấm **↗** cạnh trái tim để mở trang YouTube trong ứng dụng.
+
+![Thư viện video YouTube trong Màn hình phụ](assets/video.png)
+
+## Thông báo trên Notch
 
 - Bấm vào thông báo đang hiện trong 5 giây hoặc mở biểu tượng chuông trên Notch rồi bấm vào một thẻ trong danh sách. Notch thu gọn khi mở ứng dụng gửi.
 - Chọn **Mở trong Windows** để xem thông báo gốc trong Trung tâm thông báo. Nếu không tìm thấy ứng dụng gửi, Notch cũng sẽ thử mở trung tâm này.
@@ -39,7 +50,7 @@ Bạn có thể gõ “Tạm dừng nhạc”, “Âm lượng YouTube 30%” ho
 2. Nếu đang dùng phiên bản cũ, hãy kết thúc các phiên truyền tệp, quay màn hình và chọn **Thoát** từ khay hệ thống trước khi cập nhật.
 3. Mở ứng dụng, nhấn **F1** để xem hướng dẫn. **F10** chuyển màn hình và **F11** bật hoặc tắt toàn màn hình.
 
-Phiên bản 1.0.5 có dung lượng 874.172 byte. Mã SHA-256 của bộ cài là `CFFB8F62374DC0C5534962A015D110F2828A4F9A4671EAA939BCE738187F3E5C`.
+Phiên bản 1.0.6 có dung lượng 882.921 byte. Mã SHA-256 của bộ cài là `F01012230990B8C479725CAC47D88A36AF408B446B7ACB869AF535E67C7C125C`.
 
 Web Drop và QR Drop dùng HTTP chưa mã hóa, chỉ dùng với dữ liệu không nhạy cảm trên mạng tin cậy. YouTube cần WebView2. Gemini cần khóa API riêng.
 
