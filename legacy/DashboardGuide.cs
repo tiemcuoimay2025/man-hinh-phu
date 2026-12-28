@@ -176,10 +176,9 @@ namespace SecondScreen
             },GuideButton("Cài đặt Notch Drop",() => Jump(2,switches[Feature.NotchDrop]),true),
               GuideButton("Tải LocalSend",() => Visit("https://localsend.org/download")));
 
-            bool nvidia = File.Exists(Path.Combine(Environment.SystemDirectory,"nvml.dll")) || File.Exists(Path.Combine(Environment.SystemDirectory,"nvidia-smi.exe"));
             Topic(page,"M4,4 H20 V20 H4 Z M8,8 H16 V16 H8 Z M9,1 V4 M15,1 V4 M9,20 V23 M15,20 V23",Ui.Green,
-                "Máy tính, thời tiết và Pomodoro",nvidia ? "Có NVIDIA" : "Tự cập nhật",new[] {
-                "CPU, RAM, ổ hệ thống và tốc độ mạng lấy trực tiếp từ Windows. Nhiệt độ và quạt được đọc trực tiếp từ trình điều khiển NVIDIA khi có hỗ trợ. Dấu gạch ngang nghĩa là chưa có số liệu.",
+                "Máy tính, thời tiết và Pomodoro","Windows · WDDM",new[] {
+                "CPU, RAM, ổ hệ thống và tốc độ mạng lấy trực tiếp từ Windows. Nhiệt độ và tốc độ quạt lấy từ trình điều khiển GPU qua WDDM nếu được hỗ trợ. Dấu gạch ngang nghĩa là chưa có số liệu.",
                 "Chọn Ghim vị trí, nhập tên thành phố, bấm Tìm rồi chọn kết quả. Nếu trùng tên, dùng Nhập tọa độ. Dự báo cần Internet.",
                 "Chọn thời lượng tập trung và nghỉ trong Chung. Bấm Bắt đầu trên bảng hoặc Notch để chạy Pomodoro."
             },GuideButton("Thời tiết và hẹn giờ",() => Jump(4,focus)),GuideButton("Ẩn chỉ số không dùng",() => Jump(1,switches[Feature.Gpu])));
@@ -187,9 +186,9 @@ namespace SecondScreen
             bool web = WebViewInstalled();
             Topic(page,"M9,17 V5 L20,3 V15 M9,17 A3.5,3 0 1 1 8.99,17 M20,15 A3.5,3 0 1 1 19.99,15",Ui.Red,
                 "YouTube và hàng đợi",web ? "Ctrl + Alt + N" : "Cần WebView2",new[] {
-                web ? "Bấm ảnh video, tên bài hoặc kính lúp trên Notch, hay nhấn Ctrl + Alt + N. Tìm theo tên hoặc dán link YouTube. Bấm kết quả để xem ngay. Dùng ↑ ↓ và Enter để phát rồi đóng cửa sổ." :
+                web ? "Bấm Tìm trên Notch hoặc nhấn Ctrl + Alt + N. Tìm theo tên hoặc dán link YouTube. Bấm kết quả để xem ngay. Dùng ↑ ↓ và Enter để phát rồi đóng cửa sổ." :
                     "Tải Evergreen Bootstrapper từ Microsoft, cài WebView2 rồi mở lại ứng dụng. Các khối khác vẫn dùng được.",
-                "Chọn Xem tại đây để chuyển video vào thư viện. Bấm biểu tượng màn hình hoặc Esc để trả video về Dashboard hay Notch. Ghim cửa sổ nếu muốn vừa xem vừa làm việc.",
+                "Chọn Xem tại đây để chuyển video vào thư viện. Bấm Ẩn để nghe nền. Chọn Dừng và đóng YouTube từ khay hệ thống để giải phóng WebView2.",
                 "Shift + Enter phát kế tiếp. Ctrl + Enter hoặc dấu + thêm vào hàng đợi. Vào Hàng đợi → Lưu danh sách, đặt tên rồi mở lại ở Đã lưu. Chọn Phát tất cả để xem lần lượt.",
                 "Gần đây, Xem nhiều nhất và Yêu thích được lưu trên máy. Mục Xem nhiều nhất bắt đầu tính từ khi dùng phiên bản này. Bấm biểu tượng ngôi sao để tìm thêm theo kênh.",
                 "Bấm Mở rộng cạnh ô tìm kiếm để xem video lớn hơn. Bấm Thu gọn để xem lại hàng AI và VPS. Bạn cũng có thể chọn bài ngay từ danh sách cạnh video.",

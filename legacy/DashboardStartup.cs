@@ -9,13 +9,22 @@ namespace SecondScreen
 {
     internal sealed class StartupRegistration
     {
-        private const string ShortcutName = "Man hinh phu Native.lnk";
+        private const string ShortcutName = "Man hinh phu.lnk";
         private const string Description = "Man hinh phu";
         private const string ApprovalKey = @"Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\StartupFolder";
         private readonly string directory, executable;
         private readonly bool useWindowsApproval;
 
-        public StartupRegistration() : this(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, @"..\Man-hinh-phu-Native.exe")), true) { }
+        internal static string Launcher
+        {
+            get
+            {
+                string dir=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, ".."));
+                string installed=Path.Combine(dir,"Man-hinh-phu.exe");
+                return File.Exists(installed) ? installed : Path.Combine(dir,"Man-hinh-phu-Native.exe");
+            }
+        }
+        public StartupRegistration() : this(Environment.GetFolderPath(Environment.SpecialFolder.Startup), Launcher, true) { }
 
         internal StartupRegistration(string directory, string executable, bool useWindowsApproval)
         {

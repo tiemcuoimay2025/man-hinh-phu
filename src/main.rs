@@ -1034,7 +1034,7 @@ impl App {
                 }
             }
             "clipboard" | "drop" | "tools" | "gemini" | "controls" | "advanced" | "guide"
-            | "location" | "vps" | "notices" | "voice" => {
+            | "location" | "vps" | "notices" | "voice" | "claude" => {
                 let _ = self.prefs.hide();
                 self.dialog(cmd)
             }
@@ -1117,7 +1117,16 @@ fn snapshot(w: &slint::Window, name: &str) {
 }
 fn run() -> Result<(), Box<dyn std::error::Error>> {
     let off = std::env::args().any(|s| s == "--qa");
+    let startup = match std::env::args().nth(1).as_deref() {
+        Some("--claude-setup") => Some("claude"),
+        Some("--vps-setup") => Some("vps"),
+        Some("--guide") => Some("guide"),
+        _ => None,
+    };
     if !off && !win::single() {
+        if let Some(page) = startup {
+            win::request_page(page);
+        }
         return Ok(());
     }
     slint::BackendSelector::new()
@@ -1175,6 +1184,15 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         win::setup(win::hwnd(app.b.window()), 1);
         win::setup(win::hwnd(app.i.window()), 2);
         app.apply();
+        if !off {
+            if let Some(page) = startup {
+                app.dialog(page);
+            } else if !profile().join("settings.json.welcomed").exists()
+                && !std::env::args().any(|x| x == "--bench")
+            {
+                app.dialog("guide");
+            }
+        }
         app.tick
             .start(TimerMode::Repeated, Duration::from_secs(1), || {
                 with(App::beat)
@@ -1193,6 +1211,13 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     Ok(())
 }
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--claude-statusline") {
+        let _ = Command::new(root().join(r"components\Man-hinh-phu.exe"))
+            .arg("--claude-statusline")
+            .creation_flags(0x08000000)
+            .status();
+        return;
+    }
     if let Err(e) = run() {
         let _ = fs::write(profile().join("native-error.log"), e.to_string());
         if !std::env::args().any(|s| s == "--qa") {

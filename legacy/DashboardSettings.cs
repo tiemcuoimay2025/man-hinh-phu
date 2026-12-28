@@ -23,6 +23,8 @@ namespace SecondScreen
         private readonly StartupRegistration startup = new StartupRegistration();
         private readonly bool? startupInitiallyEnabled;
 
+        internal void ShowClaudeSettings() { SelectTab(3);readClaude.BringIntoView();readClaude.Focus(); }
+
         internal void ShowGuide()
         {
             SelectTab(6);

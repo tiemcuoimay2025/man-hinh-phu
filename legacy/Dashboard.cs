@@ -26,7 +26,7 @@ namespace SecondScreen
         private static void Main(string[] args)
         {
             if (args.Length==0){
-                string launcher=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\Man-hinh-phu-Native.exe"));
+                string launcher=StartupRegistration.Launcher;
                 if(File.Exists(launcher))using(System.Diagnostics.Process.Start(launcher)){}
                 return;
             }

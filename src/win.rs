@@ -139,6 +139,24 @@ pub fn overlap(s: &Screen) -> bool {
     }
 }
 const TRAY: u32 = WM_APP + 35;
+const OPEN_PAGE: u32 = WM_APP + 36;
+pub fn request_page(page: &str) {
+    unsafe {
+        let h = FindWindowW(null(), wide("Màn hình phụ · Native").as_ptr());
+        if !h.is_null() {
+            PostMessageW(
+                h,
+                OPEN_PAGE,
+                match page {
+                    "vps" => 1,
+                    "claude" => 2,
+                    _ => 3,
+                },
+                0,
+            );
+        }
+    }
+}
 fn tray(h: HWND, op: u32) {
     unsafe {
         let mut t = NOTIFYICONDATAW::default();
@@ -273,6 +291,14 @@ unsafe extern "system" fn handler(
                         with(|a| a.dialog_files("drop", &files))
                     });
                 }
+                return 0;
+            }
+            OPEN_PAGE if id == 1 => {
+                post(match w {
+                    1 => "vps",
+                    2 => "claude",
+                    _ => "guide",
+                });
                 return 0;
             }
             WM_DISPLAYCHANGE if id == 1 => post("displays"),

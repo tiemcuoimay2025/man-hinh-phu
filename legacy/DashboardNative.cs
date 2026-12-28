@@ -73,7 +73,7 @@ namespace SecondScreen
                 App.Startup+=(s,e)=>{
                     try{
                         if(cmd=="player") {new VideoHost(config).Start(args);return;}
-                        if(cmd=="advanced"||cmd=="guide"||cmd=="location"||cmd=="vps"){
+                        if(cmd=="advanced"||cmd=="claude"||cmd=="guide"||cmd=="location"||cmd=="vps"){
                             Dialog(cmd,config);App.Shutdown();return;
                         }
                         var host=new Dashboard(null,false,false,null);
@@ -99,6 +99,8 @@ namespace SecondScreen
                 var form=new OracleSetupWindow(settings.Oracle);window=form;save=()=>{settings.Oracle=form.Result;settings.VpsUrl=form.Result.MetricsUrl;};
             }else{
                 var form=new SettingsWindow(settings,false,cmd=="guide");window=form;
+                if(cmd=="claude")form.ContentRendered+=(s,e)=>form.ShowClaudeSettings();
+                if(cmd=="guide"&&!Test)form.ContentRendered+=(s,e)=>Settings.MarkWelcomed();
                 int old=settings.FocusMinutes;
                 save=()=>{
                     if(settings.Timer!=null&&!settings.Timer.OnBreak&&settings.Timer.EndUtcTicks==0&&settings.Timer.Seconds==old*60)settings.Timer.Seconds=settings.FocusMinutes*60;
