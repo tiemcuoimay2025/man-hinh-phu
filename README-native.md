@@ -1,6 +1,6 @@
 # Màn hình phụ · Native
 
-Phiên bản 1.1.1 cho Windows x64 · Minh Tâm Đoàn.
+Phiên bản 1.1.2 cho Windows x64 · Minh Tâm Đoàn.
 
 ## Cài đặt và sử dụng
 

@@ -465,6 +465,7 @@ namespace SecondScreen
 
         private void ToggleTheme()
         {
+            if(NativeHost.Active)NativeHost.Send("theme");
             settings.UseLightTheme = !Ui.IsLight;
             Ui.SetTheme(settings.UseLightTheme);
             UpdateThemeControl();
@@ -746,7 +747,7 @@ namespace SecondScreen
         private void StartVoiceShortcut()
         {
             if (closing || !settings.UsesVoice || island.VoiceRecording || !VoiceKeysHeld()) return;
-            if (settings.DashboardEnabled && !IsVisible && islandWindow == null)
+            if (!NativeHost.Active && settings.DashboardEnabled && !IsVisible && islandWindow == null)
             {
                 bool activate = ShowActivated;
                 ShowActivated = false;

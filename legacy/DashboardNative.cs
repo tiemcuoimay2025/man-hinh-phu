@@ -131,58 +131,176 @@ namespace SecondScreen
     {
         internal void RunPanel(string cmd,string[] paths)
         {
-            // Reuse the existing control tree for specialist panels without showing Dashboard.
             exitRequested=true;
-            // Do not let closing the application interrupt the encoder's final write.
             NativeHost.App.SessionEnding+=(sender,e)=>{if(island.ScreenRecording)island.StopScreenRecording();};
             dashboardRoot.Children.Remove(island);
-            island.LayoutTransform=Transform.Identity;
-            islandWindow=new IslandWindow(island,()=>island.Collapse(true));
-            var screen=Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==settings.NotchDisplay) ??
-                Screen.AllScreens.FirstOrDefault(x=>!x.Primary) ?? Screen.PrimaryScreen;
-            if(!NativeHost.Test)islandWindow.ContentRendered+=(o,e)=>NativeHost.Send("panel-visible");
-            if(NativeHost.Test){
-                islandWindow.Left=-15000;islandWindow.Top=-15000;islandWindow.ShowActivated=false;
-                islandWindow.Topmost=false;islandWindow.Show();
-            }else islandWindow.MoveTo(screen);
-            island.ConfigureTools(settings,()=>{if(!NativeHost.Test) SaveSettings();});
+            island.ConfigureTools(settings,()=>{if(!NativeHost.Test)SaveSettings();});
             island.ConfigureGemini(()=>GeminiKey.Read(settings.GeminiKeyProtected),RunGeminiAction,
                 ()=>{var w=new SettingsWindow(settings,true,false);if(w.ShowDialog()==true)settings.Save();},
                 "Ctrl+Alt+G",settings.GeminiReadVoiceReplies);
-            if(!NativeHost.Test && settings.NotchWindowsNotifications) UpdateWindowsNotices(cmd=="notices");
-            island.Expand();
-            if(cmd=="voice")StartVoiceShortcut();
-            else if(cmd=="gemini")island.OpenGemini(!NativeHost.Test);
-            else if(cmd=="clipboard"&&!NativeHost.Test)island.ToggleClipboard();
-            else if(cmd=="tools")island.ToggleTools();
-            else if(cmd=="controls")island.ToggleControlCenter();
-            else if(cmd=="drop"||cmd=="notices")island.NativePage(cmd,paths);
-            if(!NativeHost.Test){
-                // The Slint home remains on-screen until the selected tab is ready to paint.
-                island.SnapNativePage();
-
-            }
-            var wait=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(100)};
-            int rounds=0;
-            wait.Tick+=(o,e)=>{
-                rounds++;
-                if(NativeHost.Test&&rounds==3){NativeHost.Send("ready");island.Collapse(true);}
-                if(rounds<3||island.IsExpanded||island.NativeBusy||island.NativeMoving)return;
-                wait.Stop();NativeHost.App.Shutdown();
-            };wait.Start();
+            var session=new InlinePanel(island,StartVoiceShortcut,()=>UpdateWindowsNotices(true));
+            if(cmd=="panel")session.Connect(paths);
+            else if(NativeHost.Test)session.Smoke(cmd);
+            else throw new InvalidOperationException("Missing native Notch owner");
         }
     }
+
+    // Only the functional controls are hosted here. Slint owns the outer shape,
+    // title, navigation, pointer boundary and monitor selection for every page.
+    internal sealed class InlinePanel
+    {
+        [StructLayout(LayoutKind.Sequential)] struct Rect { public int L,T,R,B; }
+        [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out Rect r);
+        [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+        [DllImport("user32.dll")] static extern uint GetDpiForWindow(IntPtr h);
+        [DllImport("user32.dll")] static extern bool SetWindowPos(IntPtr h,IntPtr after,int x,int y,int w,int height,uint flags);
+
+        readonly DynamicIsland island;
+        readonly Action voice,notices;
+        readonly Window view;
+        readonly ScrollViewer body;
+        IntPtr anchor,handle;
+        int serial,reported=-1;
+        string active="",label="";
+        bool shown,measuring,noticesStarted;
+        readonly DispatcherTimer idle=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
+        internal InlinePanel(DynamicIsland source,Action voiceShortcut,Action showNotices)
+        {
+            island=source;voice=voiceShortcut;notices=showNotices;
+            body=new ScrollViewer{Content=island.TakePanel(),VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+                HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxHeight=495,MinHeight=86,
+                Background=Brushes.Transparent,Focusable=false};
+            view=new Window{Title="MHP · Panel",Content=body,Width=458,SizeToContent=SizeToContent.Height,
+                WindowStartupLocation=WindowStartupLocation.Manual,Left=-15000,Top=0,ShowInTaskbar=false,
+                ShowActivated=false,WindowStyle=WindowStyle.None,AllowsTransparency=true,ResizeMode=ResizeMode.NoResize,
+                FontFamily=Ui.AppFont,Background=Brushes.Transparent,Opacity=0};
+            view.SizeChanged+=(s,e)=>Measure();
+            view.MouseLeave+=(s,e)=>{if(shown)Send("leave");};
+            view.MouseEnter+=(s,e)=>{if(shown)Send("enter");};
+            view.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Send("fold");}};
+            view.Closing+=(s,e)=>{if(active!=""){e.Cancel=true;Send("fold");}};
+            island.InlineChanged=()=>view.Dispatcher.BeginInvoke(new Action(Measure),DispatcherPriority.Loaded);
+            island.InlineFold=()=>Send("fold");
+            island.InlineCapture=selecting=>{if(shown){view.Opacity=selecting?0:1;Send(selecting?"capture":"restore");}};
+            idle.Tick+=(s,e)=>{if(!island.NativeBusy){idle.Stop();Send("idle");}};
+        }
+        void Send(string s){if(anchor!=IntPtr.Zero)NativeHost.Send("panel:"+serial+":"+s);}
+        internal void Connect(string[] args)
+        {
+            long raw;uint pid;
+            if(args.Length!=1||!long.TryParse(args[0],out raw))throw new InvalidDataException();
+            anchor=new IntPtr(raw);
+            if(GetWindowThreadProcessId(anchor,out pid)==0||pid!=NativeHost.Owner.Id)throw new InvalidDataException();
+            var helper=new WindowInteropHelper(view);helper.Owner=anchor;handle=helper.EnsureHandle();
+            Task.Run(()=>{
+                try{
+                    using(var input=new StreamReader(Console.OpenStandardInput(),Encoding.UTF8)){
+                        string line;
+                        while((line=input.ReadLine())!=null){
+                            var message=line;
+                            view.Dispatcher.BeginInvoke(new Action(()=>Command(message)));
+                        }
+                    }
+                }catch(IOException){}
+                if(!view.Dispatcher.HasShutdownStarted)view.Dispatcher.BeginInvoke(new Action(()=>{active="";NativeHost.App.Shutdown();}));
+            });
+        }
+        internal void Smoke(string cmd)
+        {
+            Open(cmd,new string[0]);
+            var test=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(500)};
+            test.Tick+=(s,e)=>{test.Stop();if(view.ActualHeight>0 && island.HasInlinePage)NativeHost.Send("ready");active="";NativeHost.App.Shutdown();};
+            test.Start();
+        }
+        void Command(string line)
+        {
+            var fields=line.Split('\t');int id;
+            if(fields.Length<2||!int.TryParse(fields[0],out id))return;
+            if(fields[1]=="open"&&fields.Length>=3){
+                serial=id;Open(fields[2],fields.Skip(3).ToArray());return;
+            }
+            if(fields[1]=="hide"){
+                serial=id;active="";shown=false;view.Opacity=0;
+                island.CloseInline();view.Hide();idle.Stop();idle.Start();return;
+            }
+            if(id!=serial||active=="")return;
+            switch(fields[1]){
+                case "place":Place();Measure();break;
+                case "show":
+                    Place();shown=true;view.Opacity=1;
+                    if(active=="gemini"&&!NativeHost.Test){view.Activate();island.FocusInline();}
+                    Send("shown");break;
+                case "leave":if(!view.IsMouseOver&&!island.InlineEngaged)Send("outside");break;
+            }
+        }
+        void Open(string name,string[] files)
+        {
+            idle.Stop();active=name;shown=false;reported=-1;view.Opacity=0;
+            if(name=="notices"&&!noticesStarted&&!NativeHost.Test){noticesStarted=true;notices();}
+            island.OpenInline(name,files);body.ScrollToTop();
+            if(!view.IsVisible)view.Show();
+            if(name=="voice"&&!NativeHost.Test)voice();
+            Place();Measure();
+        }
+        void Place()
+        {
+            Rect r;
+            if(anchor==IntPtr.Zero||!GetWindowRect(anchor,out r))return;
+            double scale=GetDpiForWindow(anchor)/96.0;
+            int width=(int)Math.Round(458*scale),y=r.T+(int)Math.Round(45*scale);
+            var area=Screen.FromHandle(anchor).Bounds;
+            body.MaxHeight=Math.Max(100,Math.Min(590,(area.Bottom-y)/scale-42));
+            SetWindowPos(handle,IntPtr.Zero,r.L+(r.R-r.L-width)/2,y,width,0,0x0015);
+        }
+        void Measure()
+        {
+            if(measuring||active==""||!view.IsVisible)return;
+            measuring=true;
+            try{
+                view.UpdateLayout();Place();
+                int height=(int)Math.Ceiling(view.ActualHeight);
+                if(height<1)return;
+                string page=island.InlineName;
+                if(reported!=height||label!=page){
+                    reported=height;label=page;Send("size:"+page+":"+height);
+                }
+            }finally{measuring=false;}
+        }
+    }
+
     internal sealed partial class DynamicIsland
     {
-        internal bool NativeMoving { get { return rendering; } }
-        internal void SnapNativePage(){
-            Fit();StopSpring();widthSpring.Snap(widthSpring.Target);heightSpring.Snap(heightSpring.Target);
-            ApplySize();UpdateLayout();
-        }
+        internal Action InlineChanged,InlineFold;
+        internal Action<bool> InlineCapture;
         internal bool NativeBusy { get {return ScreenRecording||DropActive||VoiceRecording||dropPanel.Interacting;} }
-        internal void NativePage(string name,string[] items){
-            if(name=="drop"){ShowDrop();if(items!=null&&items.Length>0)dropPanel.Choose(items);}
-            else if(name=="notices"){SelectPage(IslandPage.Notifications);Fit();}
+        internal bool InlineEngaged { get {return pageHost.IsMouseCaptureWithin||dropPanel.Interacting||dragHere||
+            (page==IslandPage.Gemini&&geminiPanel.IsEngaged)||VoiceRecording;} }
+        internal bool HasInlinePage {get{return page!=IslandPage.Activity&&pageHost.IsVisible;}}
+        internal string InlineName {get{return page.ToString();}}
+        internal Grid TakePanel(){
+            StopSpring();
+            ((Panel)pageHost.Parent).Children.Remove(pageHost);
+            geminiPanel.RegionSelectionChanged+=v=>{if(InlineCapture!=null)InlineCapture(v);};
+            notchTools.CaptureOverlayChanged+=v=>{if(InlineCapture!=null)InlineCapture(v);};
+            return pageHost;
+        }
+        internal void FocusInline(){if(page==IslandPage.Gemini)geminiPanel.FocusInput();}
+        internal void OpenInline(string name,string[] files){
+            opened=true;closeTimer.Stop();geminiIdleTimer.Stop();
+            switch(name){
+                case "voice":case "gemini":SelectPage(IslandPage.Gemini);break;
+                case "controls":SelectPage(IslandPage.Controls);break;
+                case "notices":SelectPage(IslandPage.Notifications);break;
+                case "tools":SelectPage(IslandPage.Tools);break;
+                case "clipboard":SelectPage(IslandPage.Clipboard);break;
+                case "drop":SelectPage(IslandPage.Drop);if(files.Length>0)dropPanel.Choose(files);break;
+                default:throw new InvalidDataException("Unknown page");
+            }
+            Fit();
+        }
+        internal void CloseInline(){
+            opened=false;closeTimer.Stop();geminiIdleTimer.Stop();clipboardPanel.ClosePanel();
+            geminiPanel.CancelVoice();mediaTimer.Stop();
         }
     }
 }

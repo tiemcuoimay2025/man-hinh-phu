@@ -280,6 +280,10 @@ export component Island inherits Window {
 
     in-out property <int> page;
     in property <[string]> pages;
+    in property <string> panel-title;
+    in property <int> panel-height;
+    in property <bool> panel-ready;
+    property <bool> in-panel:panel-title != "";
     in property <string> header-time;
     in property <string> elapsed-text;
     in property <string> remain-text;
@@ -290,7 +294,7 @@ export component Island inherits Window {
     property <length> rim:edge ? 0.75px : 0px;
     property <length> rad:min(28px,body-h * 0.46px);
     property <length> shoulder:docked ? min(14px,body-h * 0.35px) : 0px;
-    out property <float> open-height:picking ? max(182,64 + 43 * screens.length) : (notice == "" ? 202 : 238);
+    out property <float> open-height:in-panel ? max(202, panel-height + 72) : picking ? max(182,64 + 43 * screens.length) : (notice == "" ? 202 : 238);
     shell := Rectangle {
         x:(parent.width - self.width) / 2;y:0;width:root.body-w * 1px;height:root.body-h * 1px;
         border-radius:root.rad;border-top-left-radius:root.docked ? 0px : root.rad;border-top-right-radius:root.docked ? 0px : root.rad;
@@ -320,7 +324,7 @@ export component Island inherits Window {
             x:(parent.width - 490px) / 2; y:0; width:490px; height:root.open-height * 1px;
             opacity:root.blend;
             NotchButton {x:15px;y:8px;icon:"home";ink:Skin.fg;flat:true;hint:"Trang chủ";}
-            T {x:48px;y:6px;width:127px;height:33px;text:root.picking ? "Màn hình" : root.active == "music" ? "YouTube" : root.active == "timer" ? "Pomodoro" : root.active == "ai" ? "Hạn mức AI" : "Hoạt động";font-size:16px;font-weight:600;}
+            T {x:48px;y:6px;width:127px;height:33px;text:root.in-panel ? root.panel-title : root.picking ? "Màn hình" : root.active == "music" ? "YouTube" : root.active == "timer" ? "Pomodoro" : root.active == "ai" ? "Hạn mức AI" : "Hoạt động";font-size:16px;font-weight:600;}
             T {x:159px;y:7px;width:172px;height:31px;horizontal-alignment:center;text:root.header-time;font-size:12px;font-weight:600;}
             if root.pet > 0: Pet {x:373px;y:10px;width:25px;height:23px;kind:root.pet;moving:root.moving;}
             NotchButton {x:409px;y:8px;icon:"settings";ink:Skin.dim;flat:true;hint:"Cài đặt";}
@@ -328,7 +332,16 @@ export component Island inherits Window {
             if root.picking: Rectangle {x:19px;width:452px;y:48px;
                 for s[i] in root.screens: NotchButton {x:0;y:i * 43px;width:100%;height:36px;label:s;icon:"display";cmd:"choose-" + i;}
             }
-            if !root.picking: Rectangle {x:0;y:43px;width:490px;height:parent.height - self.y;
+            if root.in-panel: Rectangle {x:0;y:43px;width:490px;height:parent.height - self.y;
+                if !root.panel-ready: T {height:27px;width:100%;font-size:12px;horizontal-alignment:center;color:Skin.dim;text:"Đang mở…";}
+                HorizontalLayout {y:parent.height - 25px;height:22px;alignment:center;
+                    for k[i] in root.pages: Rectangle {width:18px;
+                        Rectangle {width:6px;height:6px;border-radius:3px;background:dot.has-hover ? Skin.fg : Skin.dim.with-alpha(0.55);}
+                        dot := TouchArea {mouse-cursor:pointer;clicked=>{root.action("page-" + i);}}
+                    }
+                }
+            }
+            if !root.picking && !root.in-panel: Rectangle {x:0;y:43px;width:490px;height:parent.height - self.y;
                 if root.notice != "": B {x:24px;y:0;label:root.notice;cmd:"notice";height:29px;size:12px;ink:Skin.blue;width:442px;}
                 viewport := Rectangle {x:36px;y:root.notice != "" ? 36px : 0px;width:418px;height:128px;clip:true;
                     for key[idx] in root.pages: Rectangle {
@@ -439,6 +452,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.1";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.2";color:Skin.dim;font-size:11px;}
     }
 }

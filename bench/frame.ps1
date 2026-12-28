@@ -41,6 +41,14 @@ public class FrameProbe {
     if (times.Count==0) return cmd+" HWND size changes="+(changes-1)+" (using layered surface)";
     times.Sort();return String.Format("{0} region changes={1}, HWND size changes={2}, median={3:F1}ms, max={4:F1}ms (first 250ms)",cmd,count-1,changes-1,times.Count>0?times[times.Count/2]:0,times.Count>0?times[times.Count-1]:0);
  }
+ [DllImport("user32")] static extern IntPtr GetWindow(IntPtr w,int flag);
+ [DllImport("user32")] static extern bool IsWindowVisible(IntPtr w);
+ public static IntPtr Panel(IntPtr owner){
+  IntPtr found=IntPtr.Zero;EnumWindows((w,d)=>{if(!IsWindowVisible(w)||GetWindow(w,4)!=owner)return true;
+  var b=new StringBuilder(64);GetWindowText(w,b,64);if(b.ToString().StartsWith("MHP")){found=w;return false;}return true;},IntPtr.Zero);return found;
+ }
+ public static bool Visible(IntPtr w){return IsWindowVisible(w);}
+ public static int Dpi(IntPtr w){return (int)GetDpiForWindow(w);}
  public static R Bounds(IntPtr w){R r;GetWindowRect(w,out r);return r;}
  public static bool Hit(IntPtr w, int dx,int dy) {var r=Bounds(w);return WindowFromPoint(new P{x=(r.x+r.r)/2+dx,y=r.y+dy})==w;}
  public static string Extent(IntPtr w) {
@@ -49,6 +57,14 @@ public class FrameProbe {
        if(Hit(w,0,y)){max=y;hit++;first=Math.Min(first,y);}
     }
     return "visible center height="+hit+" top="+first+" bottom="+max+" marginTransparent="+(!Hit(w, (r.r-r.x)/2-2,2))+" belowTransparent="+(!Hit(w,0,r.b-r.y-1));
+ }
+ public static void ClickTest(IntPtr w,double x,double y){
+    var r=Bounds(w);if(r.r>=0 || r.x!=-15000)throw new Exception("Offscreen test window required");
+    double scale=GetDpiForWindow(w)/96.0;IntPtr v;
+    IntPtr pt=(IntPtr)(((int)Math.Round(y*scale)<<16)+(int)Math.Round(x*scale));
+    SendMessageTimeoutW(w,0x200,IntPtr.Zero,pt,2,500,out v);
+    SendMessageTimeoutW(w,0x201,(IntPtr)1,pt,2,500,out v);
+    SendMessageTimeoutW(w,0x202,IntPtr.Zero,pt,2,500,out v);
  }
  public static void Hover(IntPtr w,bool active){
     var r=Bounds(w);IntPtr v;

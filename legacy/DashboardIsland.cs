@@ -758,6 +758,7 @@ namespace SecondScreen
 
         private void SelectPage(IslandPage next)
         {
+            if(InlineFold!=null && next==IslandPage.Activity){InlineFold();return;}
             IslandPage previous = page;
             selectingPage = true;
             try
@@ -770,7 +771,7 @@ namespace SecondScreen
                 if (previous != next) pageHost.Children[(int)previous].Visibility = Visibility.Collapsed;
                 page = next;
                 pageHost.Children[(int)page].Visibility = Visibility.Visible;
-                if (page == IslandPage.Clipboard) clipboardPanel.Open();
+                if (page == IslandPage.Clipboard && !NativeHost.Test) clipboardPanel.Open();
                 UpdatePage();
                 pageHost.InvalidateMeasure();
             }
@@ -863,6 +864,7 @@ namespace SecondScreen
 
         private void ResumeGeminiDismissal()
         {
+            if(InlineChanged!=null)return;
             geminiIdleTimer.Stop();
             if (page != IslandPage.Gemini || !opened) return;
             closeTimer.Stop();
@@ -1126,6 +1128,7 @@ namespace SecondScreen
 
         internal void Collapse(bool ignoreHover)
         {
+            if(InlineFold!=null){InlineFold();return;}
             opened = false; dropHeightFloor = 0; suppressHover = ignoreHover && IsMouseOver;
             clipboardPanel.ClosePanel();
             geminiPanel.CancelVoice();
@@ -1143,6 +1146,7 @@ namespace SecondScreen
         private void Fit()
         {
             if (selectingPage || disposed) return;
+            if (InlineChanged != null) { if (opened) InlineChanged(); return; }
             if (opened)
             {
                 detail.Child.InvalidateMeasure();

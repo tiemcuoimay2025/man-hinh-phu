@@ -1,6 +1,7 @@
 #![windows_subsystem = "windows"]
 mod data;
 mod notices;
+mod panels;
 mod win;
 use chrono::{Datelike, Local, Timelike, Utc};
 use serde_json::{Value, json};
@@ -229,6 +230,7 @@ struct App {
     tunnel: Option<data::Tunnel>,
     player: Option<Child>,
     dialog: Option<Child>,
+    panel: panels::Panel,
     quota: Value,
     ai_busy: bool,
     alert: Instant,
@@ -401,13 +403,23 @@ impl App {
         let dock = i.get_attached() || (self.avoid && !open && i.get_notice().is_empty());
         let dpi = i.window().scale_factor();
         let px = |n: i32| (n as f32 * dpi).round() as i32;
-        // A fully transparent margin is click-through on layered HWNDs. Keep the same
-        // DIB for idle, hover and pages. The tall monitor list is the only exception.
-        let canvas = (px(530), px(246.max(74 + 43 * self.screens.len() as i32)));
+        // An invisible margin is click-through. Grow for tall tools, retaining that
+        // space during the return spring so the lower corners are never clipped.
+        let base = 246.max(74 + 43 * self.screens.len() as i32);
+        let needed = px(base.max(h + 6));
+        let canvas = (
+            px(530),
+            if animate {
+                needed.max(self.canvas.1)
+            } else {
+                needed
+            },
+        );
         if !animate || self.canvas != canvas || i.get_docked() != dock {
             i.set_docked(dock);
             win::notch(i.window(), self.screen(), dock, canvas, self.off);
             self.canvas = canvas;
+            self.place_panel();
         }
         let dest = (w, h);
         if animate && self.target == dest {
@@ -420,7 +432,8 @@ impl App {
             self.spring[0].snap(w as f32);
             self.spring[1].snap(h as f32);
             self.draw_notch();
-            i.window().request_redraw();
+            self.i.window().request_redraw();
+            self.reveal_panel();
             return;
         }
         let page = open && (self.spring[0].position - w as f32).abs() < 0.5;
@@ -437,9 +450,13 @@ impl App {
                     let running =
                         a.spring[0].step(w as f32, dt, page) | a.spring[1].step(h as f32, dt, page);
                     a.draw_notch();
+                    a.reveal_panel();
                     if !running {
                         a.motion.stop();
                         a.precision = None;
+                        if !a.i.get_opened() && a.canvas.1 > needed {
+                            a.resize(false);
+                        }
                     }
                 });
             });
@@ -937,6 +954,9 @@ impl App {
         self.dialog_files(cmd, &[])
     }
     fn dialog_files(&mut self, cmd: &str, files: &[String]) {
+        if self.open_panel(cmd, files) {
+            return;
+        }
         if self.dialog.is_some() {
             return;
         }
@@ -954,19 +974,7 @@ impl App {
                         .lines()
                         .map_while(Result::ok)
                     {
-                        if line == "panel-visible" {
-                            let _ = slint::invoke_from_event_loop(move || {
-                                with(|a| {
-                                    if a.dialog.as_ref().is_some_and(|p| p.id() == child_id) {
-                                        win::visible(a.i.window(), false);
-                                        a.leave.stop();
-                                        a.i.set_opened(false);
-                                        a.i.set_picking(false);
-                                        a.resize(false);
-                                    }
-                                })
-                            });
-                        } else if matches!(
+                        if matches!(
                             line.as_str(),
                             "toggle"
                                 | "play"
@@ -995,12 +1003,7 @@ impl App {
                     });
                 });
                 self.dialog = Some(p);
-                if !matches!(
-                    cmd,
-                    "gemini" | "voice" | "clipboard" | "controls" | "notices" | "drop" | "tools"
-                ) {
-                    self.action("fold");
-                }
+                self.action("fold");
             }
             Err(_) => self.publish("Không mở được tiện ích. Kiểm tra thư mục components."),
         }
@@ -1021,6 +1024,7 @@ impl App {
                 }
             }
             "notch" => {
+                self.hide_panel();
                 let v = !flag(&self.c, "NotchEnabled", true);
                 update(&mut self.c, "NotchEnabled", json!(v));
                 self.apply()
@@ -1030,6 +1034,7 @@ impl App {
             }
             "notch-dpi" => self.resize(false),
             s if s.starts_with("page-") && self.i.get_opened() && !self.i.get_picking() => {
+                self.hide_panel();
                 let n = self.i.get_pages().row_count().max(1) as i32;
                 let old = self.i.get_page();
                 let p = match s {
@@ -1038,10 +1043,13 @@ impl App {
                     _ => s[5..].parse::<i32>().unwrap_or(old).clamp(0, n - 1),
                 };
                 self.i.set_page(p);
+                self.resize(true);
             }
             "open" | "home" => {
                 if cmd == "home" {
+                    self.hide_panel();
                     self.i.set_page(0);
+                    self.resize(true);
                 }
                 self.leave.stop();
                 if cmd == "home" && self.i.get_picking() {
@@ -1058,11 +1066,12 @@ impl App {
                 .start(TimerMode::SingleShot, Duration::from_millis(170), || {
                     with(|a| {
                         if !win::inside(a.i.window()) {
-                            a.action("fold")
+                            a.outside_panel()
                         }
                     })
                 }),
             "fold" => {
+                self.hide_panel();
                 self.leave.stop();
                 self.i.set_picking(false);
                 self.i.set_opened(false);
@@ -1082,6 +1091,7 @@ impl App {
                 self.position()
             }
             "display" => {
+                self.hide_panel();
                 self.i.set_screens(model(
                     self.screens
                         .iter()
@@ -1247,14 +1257,17 @@ impl App {
         {
             self.dialog = None;
             win::visible(self.i.window(), flag(&self.c, "NotchEnabled", true));
-            if let Ok(c) = load() {
-                if c != self.c {
-                    if c["Oracle"] != self.c["Oracle"] || c["VpsUrl"] != self.c["VpsUrl"] {
-                        self.tunnel = None
-                    }
-                    self.c = c;
-                    self.apply();
+            self.reload_settings();
+        }
+    }
+    fn reload_settings(&mut self) {
+        if let Ok(c) = load() {
+            if c != self.c {
+                if c["Oracle"] != self.c["Oracle"] || c["VpsUrl"] != self.c["VpsUrl"] {
+                    self.tunnel = None
                 }
+                self.c = c;
+                self.apply();
             }
         }
     }
@@ -1342,6 +1355,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         tunnel: None,
         player: None,
         dialog: None,
+        panel: Default::default(),
         quota: Value::Null,
         ai_busy: false,
         alert: Instant::now(),
