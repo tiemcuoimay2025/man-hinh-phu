@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Notch Drop</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#090a0e;color:#f4f5fb;font:15px/1.5 system-ui,sans-serif}
+main{max-width:540px;margin:8vh auto;padding:24px}header,.row,form{display:flex;align-items:center;gap:12px}
+svg{background:#222139;border-radius:16px;padding:11px}h1{font-size:24px;letter-spacing:-.6px;margin:0}
+small,p{color:#adb2c6}section{border:1px solid #292b38;border-radius:22px;background:#13141c;padding:20px;margin:24px 0 12px}
+button,input,a{font:inherit;border-radius:14px;padding:12px;min-width:0}input{background:#080910;border:1px solid #36374c;color:white;flex:1;letter-spacing:4px}
+button,a{background:#bab3ff;color:#121123;font-weight:600;border:0;cursor:pointer;text-decoration:none;text-align:center}
+.row{padding:12px 0;border-bottom:1px solid #292b38}.row span{flex:1;overflow-wrap:anywhere}.row a{padding:7px 16px}
+#zone{border:1px dashed #7471ad;background:#1c1c2d;color:#c9c5ff;width:100%;margin-top:16px;padding:24px 12px}
+#zone.over{background:#313056}#msg{color:#8ce1ca;overflow-wrap:anywhere}progress{width:100%;accent-color:#97ebd5}
+</style><main><header><svg width="50" height="50" viewBox="0 0 24 24" fill="none" stroke="#c5bfff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9l5-5 5 5M9 4v13m11-2-5 5-5-5m5 5V7"/></svg><div><h1>Notch Drop</h1><small>Màn hình phụ · Chia sẻ trong mạng LAN</small></div></header>
+<section><div id="pair"><p>Nhập mã 6 số trên Notch của máy tính.</p><form id="form"><input id="pin" inputmode="numeric" maxlength="6" autocomplete="off" aria-label="Mã kết nối" placeholder="000000" required><button>Kết nối</button></form></div>
+<div id="ready" hidden><b id="title"></b><div id="list"></div><button id="zone">Kéo tệp vào đây hoặc bấm để gửi</button><input type="file" multiple id="files" hidden></div>
+<p id="msg" role="status"></p><progress hidden id="bar" max="100"></progress></section>
+<small>HTTP chưa mã hóa · Chỉ dùng trên mạng tin cậy. Phiên đóng sau 5 phút không truyền tệp.</small></main>
+<script>
+const $=id=>document.getElementById(id), say=t=>$('msg').textContent=t;
+const post=(url,body)=>fetch(url,{method:'POST',headers:{'X-Notch':'1'},body});
+async function show(){
+ const res=await fetch('/list');if(!res.ok)return false;
+ const data=await res.json();$('pair').hidden=true;$('ready').hidden=false;$('zone').hidden=!data.send;
+ $('title').textContent=data.files.length?'Tệp từ máy tính':'Đã kết nối';$('list').replaceChildren();
+ for(const f of data.files){
+  const row=document.createElement('div'),label=document.createElement('span'),a=document.createElement('a');
+  row.className='row';label.textContent=f.name+' · '+f.size;row.append(label);
+  if(f.done)row.append('Đã gửi');else{a.textContent='Tải';a.href='/file?'+f.id;a.download=f.name;row.append(a);a.onclick=()=>say('Mỗi tệp chỉ tải một lần. Đợi hoàn tất trước khi tải tệp tiếp theo.')}
+  $('list').append(row)
+ }
+ say('');return true
+}
+async function connect(code){
+ $('form').hidden=true;say('Đang chờ xác nhận trên Notch…');
+ try{const res=await post('/pair',code);if(res.ok&&await show())return;
+ say(res.status===409?'Phiên đã ghép đôi hoặc quá số lần thử. Mở phiên mới trên Notch.':'Mã sai hoặc kết nối bị từ chối.')}
+ catch{say('Phiên đã đóng hoặc mất kết nối.')}finally{$('form').hidden=false}
+}
+$('form').onsubmit=e=>{e.preventDefault();connect($('pin').value)};
+let busy=false;
+async function send(files){
+ if(busy||!files.length)return;busy=true;$('zone').disabled=true;
+ try{for(const f of files){
+ say('Chờ xác nhận trên Notch · '+f.name);
+ const res=await post('/offer',JSON.stringify({name:f.name,size:String(f.size)}));
+ if(!res.ok)throw Error(res.status===400?'Kiểm tra tên và dung lượng tệp (tối đa 16 GB).':'Máy tính đang bận hoặc đã từ chối.');
+ const ticket=await res.text();$('bar').hidden=false;$('bar').value=0;say('Đang gửi '+f.name);
+ await new Promise((ok,fail)=>{const x=new XMLHttpRequest();x.open('POST','/upload');x.setRequestHeader('X-Notch','1');x.setRequestHeader('X-Ticket',ticket);
+ x.upload.onprogress=e=>{$('bar').value=100*e.loaded/Math.max(f.size,1)};x.onload=()=>x.status===200?ok():fail();x.onerror=()=>fail();x.send(f)});
+ say('Đã gửi '+f.name)
+ }}catch(e){say(e&&e.message||'Gửi bị gián đoạn. Kiểm tra kết nối rồi thử lại.')}
+ finally{busy=false;$('bar').hidden=true;$('zone').disabled=false;$('files').value=''}
+}
+$('zone').onclick=()=>$('files').click();$('files').onchange=e=>send(Array.from(e.target.files));
+document.ondragover=e=>{e.preventDefault();$('zone').className='over'};document.ondragleave=()=>$('zone').className='';
+document.ondrop=e=>{e.preventDefault();$('zone').className='';if(!$('ready').hidden&&!$('zone').hidden)send(Array.from(e.dataTransfer.files))};
+const key=location.hash.slice(1);history.replaceState(null,'','/');show().then(ok=>{if(!ok&&key)connect(key)}).catch(()=>say('Mất kết nối.'));
+</script></html>

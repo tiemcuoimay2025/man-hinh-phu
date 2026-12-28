@@ -1,0 +1,16 @@
+[Unit]
+Description=Man hinh phu Linux metrics
+After=network.target
+
+[Service]
+ExecStart=/usr/bin/python3 /opt/man-hinh-phu/oracle_metrics.py
+DynamicUser=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+Restart=on-failure
+RestartSec=2s
+
+[Install]
+WantedBy=multi-user.target

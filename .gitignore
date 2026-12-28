@@ -1,0 +1,14 @@
+/target/
+/bundle/
+/bench/out/
+/legacy/*.exe
+/legacy/*.dll
+/legacy/*.resources
+/legacy/*.pdb
+/legacy/*.tmp
+*.log
+
+__pycache__/
+*.pid
+*.pyc
+
