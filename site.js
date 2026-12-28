@@ -61,7 +61,7 @@ $('#start').onclick=()=>{
 $('#reset-timer').onclick=()=>{deadline=0;remaining=1500;$('#start').textContent='Bắt đầu';$('#p-timer span').textContent='Phiên tập trung';updateTime()};
 updateTime();setInterval(updateTime,1000);
 const shots={
-  video:['Thư viện video YouTube với ô tìm kiếm, hàng đợi và danh sách đã lưu','Tìm video ngay trên Notch. Chọn Xem tại đây để xem trong thư viện hoặc nhấn Esc để đưa video về Dashboard hay Notch.'],
+  video:['Thư viện video YouTube với ô tìm kiếm, hàng đợi và danh sách đã lưu','Bấm Tìm trên Notch hoặc nhấn Ctrl + Alt + N. Chọn Ẩn để nghe nền, chọn Dừng và đóng YouTube từ khay hệ thống để giải phóng trình phát.'],
   drop:['Notch Drop với ba cách gửi tệp','Thả tệp lên Notch rồi chọn cách gửi. Tệp chỉ bắt đầu truyền sau khi bạn chọn thiết bị và xác nhận kết nối.'],
   controls:['Trung tâm điều khiển trên Notch','Điều chỉnh âm lượng, chọn thiết bị âm thanh hoặc bật chế độ Không làm phiền ngay khi đang làm việc.'],
   clipboard:['Lịch sử sao chép và các mục đã ghim','Tìm nhanh văn bản, liên kết và ảnh trong lịch sử sao chép của Windows. Ghim tối đa 12 mục thường dùng.'],
@@ -148,7 +148,7 @@ const viewer=$('#full-dashboard'), themeButtons=all('[data-theme]'), areas=all('
 themeButtons.forEach(btn=>btn.onclick=()=>{
   const theme=btn.dataset.theme;
   themeButtons.forEach(b=>b.setAttribute('aria-pressed',b.dataset.theme===theme));
-  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp?v=1.0.6');
+  all('[data-board]').forEach(img=>img.src='assets/public-dashboard-'+theme+'.webp?v=1.1.0');
 });
 function showArea(btn){
   areas.forEach(b=>b.setAttribute('aria-pressed',b===btn));
