@@ -19,14 +19,14 @@ $stream=[IO.File]::Open($archive,[IO.FileMode]::Create)
 try{
  $zip=[IO.Compression.ZipArchive]::new($stream,[IO.Compression.ZipArchiveMode]::Create,$true)
  try{
-    foreach($name in @('Man-hinh-phu-Native.exe','Huong-dan.md','components/Man-hinh-phu.exe','components/Microsoft.Web.WebView2.Core.dll','components/Microsoft.Web.WebView2.Wpf.dll','components/WebView2Loader.dll','licenses/BeVietnamPro-OFL.txt','licenses/GhostyNav-LICENSE.txt','licenses/QRCoder-LICENSE.txt','licenses/Slint.md','licenses/WebView2-LICENSE.txt')){
+    foreach($name in @('Man-hinh-phu-Native.exe','Huong-dan.md','components/Man-hinh-phu.exe','components/Microsoft.Web.WebView2.Core.dll','components/Microsoft.Web.WebView2.Wpf.dll','components/WebView2Loader.dll','licenses/BeVietnamPro-OFL.txt','licenses/PUW-Notch-LICENSE.txt','licenses/Softbuffer-LICENSE.txt','licenses/GhostyNav-LICENSE.txt','licenses/QRCoder-LICENSE.txt','licenses/Slint.md','licenses/WebView2-LICENSE.txt')){
       $null=[IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip,(Join-Path $folder $name),"Man-hinh-phu-Native/$name",[IO.Compression.CompressionLevel]::Optimal)
     }
  }finally{$zip.Dispose()}
 }finally{$stream.Dispose()}
 $test=[IO.Compression.ZipFile]::OpenRead($archive)
 try{
- if($test.Entries.Count -ne 11){throw 'Unexpected package contents'}
+ if($test.Entries.Count -ne 13){throw 'Unexpected package contents'}
  foreach($entry in $test.Entries){
     $sha=[Security.Cryptography.SHA256]::Create();$file=$entry.Open()
     try{$hash=[BitConverter]::ToString($sha.ComputeHash($file)).Replace('-','')}finally{$file.Dispose();$sha.Dispose()}

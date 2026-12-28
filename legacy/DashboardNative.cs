@@ -140,6 +140,7 @@ namespace SecondScreen
             islandWindow=new IslandWindow(island,()=>island.Collapse(true));
             var screen=Screen.AllScreens.FirstOrDefault(x=>x.DeviceName==settings.NotchDisplay) ??
                 Screen.AllScreens.FirstOrDefault(x=>!x.Primary) ?? Screen.PrimaryScreen;
+            if(!NativeHost.Test)islandWindow.ContentRendered+=(o,e)=>NativeHost.Send("panel-visible");
             if(NativeHost.Test){
                 islandWindow.Left=-15000;islandWindow.Top=-15000;islandWindow.ShowActivated=false;
                 islandWindow.Topmost=false;islandWindow.Show();
@@ -156,18 +157,28 @@ namespace SecondScreen
             else if(cmd=="tools")island.ToggleTools();
             else if(cmd=="controls")island.ToggleControlCenter();
             else if(cmd=="drop"||cmd=="notices")island.NativePage(cmd,paths);
-            var wait=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(300)};
+            if(!NativeHost.Test){
+                // The Slint home remains on-screen until the selected tab is ready to paint.
+                island.SnapNativePage();
+
+            }
+            var wait=new DispatcherTimer {Interval=TimeSpan.FromMilliseconds(100)};
             int rounds=0;
             wait.Tick+=(o,e)=>{
                 rounds++;
-                if(NativeHost.Test&&rounds>=3){NativeHost.Send("ready");island.Collapse(true);}
-                if(rounds<3||island.IsExpanded||island.NativeBusy)return;
+                if(NativeHost.Test&&rounds==3){NativeHost.Send("ready");island.Collapse(true);}
+                if(rounds<3||island.IsExpanded||island.NativeBusy||island.NativeMoving)return;
                 wait.Stop();NativeHost.App.Shutdown();
             };wait.Start();
         }
     }
     internal sealed partial class DynamicIsland
     {
+        internal bool NativeMoving { get { return rendering; } }
+        internal void SnapNativePage(){
+            Fit();StopSpring();widthSpring.Snap(widthSpring.Target);heightSpring.Snap(heightSpring.Target);
+            ApplySize();UpdateLayout();
+        }
         internal bool NativeBusy { get {return ScreenRecording||DropActive||VoiceRecording||dropPanel.Interacting;} }
         internal void NativePage(string name,string[] items){
             if(name=="drop"){ShowDrop();if(items!=null&&items.Length>0)dropPanel.Choose(items);}

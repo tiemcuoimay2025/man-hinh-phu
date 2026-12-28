@@ -177,6 +177,9 @@ fn http(p: *mut std::ffi::c_void) -> Option<Http> {
     (!p.is_null()).then(|| Http(p))
 }
 fn fetch(url: &str) -> Option<Value> {
+    serde_json::from_slice(&fetch_bytes(url)?).ok()
+}
+fn fetch_bytes(url: &str) -> Option<Vec<u8>> {
     unsafe {
         let secure = url.starts_with("https://");
         let rest = url.split_once("://")?.1;
@@ -230,8 +233,43 @@ fn fetch(url: &str) -> Option<Value> {
                 return None;
             }
         }
-        serde_json::from_slice(&data).ok()
+        Some(data)
     }
+}
+pub fn cover(id: String) {
+    if id.len() != 11
+        || !id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return;
+    }
+    std::thread::spawn(move || {
+        let Some(data) = fetch_bytes(&format!("https://i.ytimg.com/vi/{id}/mqdefault.jpg")) else {
+            return;
+        };
+        let mut reader =
+            image::ImageReader::with_format(std::io::Cursor::new(data), image::ImageFormat::Jpeg);
+        let mut limits = image::Limits::default();
+        limits.max_image_width = Some(640);
+        limits.max_image_height = Some(480);
+        reader.limits(limits);
+        let Ok(img) = reader.decode() else { return };
+        let rgb = img.to_rgb8();
+        let _ = slint::invoke_from_event_loop(move || {
+            with(|a| {
+                if a.cover_id == id {
+                    let pixels = slint::SharedPixelBuffer::<slint::Rgb8Pixel>::clone_from_slice(
+                        rgb.as_raw(),
+                        rgb.width(),
+                        rgb.height(),
+                    );
+                    a.i.set_cover(slint::Image::from_rgb8(pixels));
+                    a.i.set_has_cover(true);
+                }
+            })
+        });
+    });
 }
 pub fn weather(b: slint::Weak<Board>, c: Value) {
     std::thread::spawn(move || {

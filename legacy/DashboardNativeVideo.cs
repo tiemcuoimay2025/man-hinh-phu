@@ -180,6 +180,12 @@ namespace SecondScreen
             if(cmd=="louder"||cmd=="quieter"){
                 if(music.Playback!=null)music.SetVolume(Math.Max(0,Math.Min(100,music.Playback.Volume+(cmd=="louder"?5:-5))));return;
             }
+            if(cmd=="mute"){music.SendMedia("mute");return;}
+            if(cmd.StartsWith("seek:",StringComparison.Ordinal)){
+                int seconds;
+                if(int.TryParse(cmd.Substring(5),out seconds)&&seconds>=0&&seconds<10000000)music.SendMedia(cmd);
+                return;
+            }
             if(cmd=="toggle"||cmd=="play")started=true;
             if(cmd=="toggle"||cmd=="play"||cmd=="pause"||cmd=="next"||cmd=="previous"||cmd.StartsWith("volume:",StringComparison.Ordinal))music.SendMedia(cmd);
         }
