@@ -27,7 +27,8 @@ namespace SecondScreen
                     "ManHinhPhu", "YouTubeBrowseView");
                 // A Notch hotkey is a user action outside the embedded page. Scope playback
                 // to this app's YouTube environment. Search and library views remain muted.
-                var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
+                if (NativeHost.Test) directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu.Native", "QA-WebView2");
+                var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required" + (NativeHost.Test ? " --mute-audio" : ""));
                 environment = CoreWebView2Environment.CreateAsync(null, directory, options);
             }
             return environment;
@@ -456,6 +457,10 @@ namespace SecondScreen
         private void NotifyPlayback() { if (PlaybackChanged != null) PlaybackChanged(); }
         public void SendMedia(string command)
         {
+            if(NativeHost.Active&&NativeHost.Args[1]!="player"){
+                if(command=="next"||command=="previous"||command=="toggle"||command=="pause"||command=="play"||command.StartsWith("volume:",StringComparison.Ordinal))NativeHost.Send(command);
+                return;
+            }
             if (disposed || HandleTransport(command)) return;
             if (Playback == null || browser == null || browser.CoreWebView2 == null ||
                 browser.Source == null || browser.Source.AbsoluteUri != PlayerPage + "?request=" + request) return;

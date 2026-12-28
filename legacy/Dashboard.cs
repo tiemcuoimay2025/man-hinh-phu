@@ -25,6 +25,12 @@ namespace SecondScreen
         [STAThread]
         private static void Main(string[] args)
         {
+            if (args.Length==0){
+                string launcher=Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,@"..\Man-hinh-phu-Native.exe"));
+                if(File.Exists(launcher))using(System.Diagnostics.Process.Start(launcher)){}
+                return;
+            }
+            if (args.Length >= 3 && args[0] == "--native") { NativeHost.Run(args); return; }
             if (args.Length == 1 && args[0] == "--remove-owned-startup")
             {
                 try { new StartupRegistration().RemoveIfOwned(); }
@@ -601,6 +607,7 @@ namespace SecondScreen
         private void OpenMusicSearch(string query, Screen target, bool showQueue = false, bool fromNotch = false)
         {
             if (closing || !settings.On(Feature.YouTube)) return;
+            if(NativeHost.Active){NativeHost.Send(showQueue?"queue":"video");return;}
             if (target == null) target = Screen.FromPoint(Forms.Cursor.Position);
             if (quickMusic == null)
             {
@@ -771,6 +778,15 @@ namespace SecondScreen
             token.ThrowIfCancellationRequested();
             if (reply.Action.Contains("music") && !settings.On(Feature.YouTube))
                 return "Anh bật YouTube trong Cài đặt → Màn hình phụ để điều khiển nhạc.";
+            if (NativeHost.Active && reply.Action != "play_music") {
+                if (reply.Action=="start_pomodoro"){
+                    if(!settings.On(Feature.Timer)&&!settings.NotchOn(Feature.NotchTimer))return "Pomodoro đang tắt trong Cài đặt.";
+                    var current=Settings.Load().Timer;
+                    if(current!=null && current.EndUtcTicks>DateTime.UtcNow.Ticks)return "Pomodoro đang chạy.";
+                }
+                string cmd = NativeHost.MediaCommand(reply);
+                if (cmd != null) { NativeHost.Send(cmd); return "Đã gửi lệnh tới Màn hình phụ."; }
+            }
             switch (reply.Action)
             {
                 case "play_music":
@@ -779,6 +795,7 @@ namespace SecondScreen
                     token.ThrowIfCancellationRequested();
                     if (closing || !settings.NotchOn(Feature.Gemini) || !settings.On(Feature.GeminiActions) ||
                         !settings.On(Feature.YouTube) || !settings.On(Feature.MusicSearch)) return "Đã dừng tìm nhạc.";
+                    if (NativeHost.Active) { NativeHost.Send("play-id:" + item.Id); return "Đang mở " + item.Label + "."; }
                     if (musicSearch != null && musicSearch.Watching) musicSearch.Close();
                     if (settings.DashboardEnabled && !IsVisible && verificationPath == null)
                     {
@@ -835,6 +852,7 @@ namespace SecondScreen
             if (closing || settings.NotchDisplay == device) return;
             island.Collapse(true);
             settings.NotchDisplay = device;
+            if(NativeHost.Active){SaveSettings();return;}
             UpdateIslandPlacement();
             if (verificationPath == null) SaveSettings();
         }
@@ -1511,6 +1529,11 @@ namespace SecondScreen
 
         private void EditSettings(bool openGemini, bool welcome = false)
         {
+            if(NativeHost.Active){
+                var form=new SettingsWindow(settings,openGemini,welcome);
+                if(form.ShowDialog()==true)settings.Save();
+                return;
+            }
             if (closing) return;
             var existing = Application.Current == null ? null : Application.Current.Windows.OfType<SettingsWindow>().FirstOrDefault(w => w.IsVisible);
             if (existing != null) { existing.Activate(); if (welcome) existing.ShowGuide(); return; }

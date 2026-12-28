@@ -1,6 +1,7 @@
-﻿param(
+param(
     [string]$ResourceFolder = (Join-Path $PSScriptRoot 'resources'),
-    [string]$WebViewSdkFolder = (Join-Path $PSScriptRoot 'webview2-sdk')
+    [string]$WebViewSdkFolder = (Join-Path $PSScriptRoot '..\..\work\webview2-sdk'),
+    [string]$QrSdkFolder = (Join-Path $PSScriptRoot '..\..\work\qr-sdk')
 )
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -50,7 +51,7 @@ $winmd = Get-ChildItem -LiteralPath $kitMetadata -Directory | Where-Object Name 
     Select-Object -First 1
 if (-not $winmd) { throw 'Windows SDK metadata not found: Windows.winmd' }
 $winrtReference = '/r:' + $winmd.FullName
-$qrDll = Join-Path $PSScriptRoot 'qr-sdk\lib\net40\QRCoder.dll'
+$qrDll = Join-Path $QrSdkFolder 'lib\net40\QRCoder.dll'
 $dropResources = @(('/r:' + $qrDll), ('/resource:' + $qrDll + ',NotchQr'), ('/resource:' + (Join-Path $ResourceFolder 'NotchDrop.html') + ',DropPage'), ('/resource:' + (Join-Path $ResourceFolder 'QRCoder-LICENSE.txt') + ',QrLicense'))
 & (Join-Path $framework 'csc.exe') @dropResources /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 $manifest $output $metrics $service $winMetrics $nativeIcon $appIcon $coffeeQr $notchLicense $wpfResources @references @webViewReferences $winrtReference @sources
 if ($LASTEXITCODE -ne 0) { throw "C# build failed ($LASTEXITCODE)" }

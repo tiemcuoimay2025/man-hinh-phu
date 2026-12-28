@@ -26,7 +26,7 @@ namespace SecondScreen
     internal static class Usage
     {
         private const int JsonLimit = 256 * 1024;
-        private static readonly string ClaudeCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu", "claude-quota.json");
+        private static readonly string ClaudeCache = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu.Native", "claude-quota.json");
         private static readonly CultureInfo Invariant = CultureInfo.InvariantCulture;
 
         private static object Parse(string json) { return new JavaScriptSerializer { MaxJsonLength = JsonLimit }.DeserializeObject(json); }

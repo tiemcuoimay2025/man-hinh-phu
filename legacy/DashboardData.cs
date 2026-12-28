@@ -104,7 +104,7 @@ namespace SecondScreen
         public int LongBreakMinutes { get; set; }
         public TimerState Timer { get; set; }
 
-        private static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu", "settings.json");
+        private static readonly string FilePath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu.Native", "settings.json");
 
         internal static bool FirstLaunch
         {

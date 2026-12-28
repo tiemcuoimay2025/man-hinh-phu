@@ -64,7 +64,7 @@ namespace SecondScreen
         private readonly string folder;
         internal ClipboardPins(string path)
         {
-            folder = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu", "Clipboard");
+            folder = path ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu.Native", "Clipboard");
         }
         internal ClipEntry Save(ClipEntry item)
         {

@@ -81,7 +81,7 @@ namespace SecondScreen
         internal void ShowQueue(bool fromNotch = false) { if (QueueRequested != null) QueueRequested(fromNotch); }
         internal void LoadLibrary()
         {
-            Shelf.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu", "music.json"));
+            Shelf.Load(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu.Native", "music.json"));
             if (Shelf.Recent.Count != 0) track = Shelf.Recent[0];
             if (track != null) watchAddress = track.Url;
             RefreshControls();
