@@ -76,7 +76,7 @@ namespace SecondScreen
                         if(cmd=="advanced"||cmd=="claude"||cmd=="guide"||cmd=="location"||cmd=="vps"){
                             Dialog(cmd,config);App.Shutdown();return;
                         }
-                        var host=new Dashboard(null,false,false,null);
+                        var host=new Dashboard(config);
                         host.RunPanel(cmd,args.Skip(3).Where(x=>x!="--test").ToArray());
                     }catch(Exception ex){Fail(ex);App.Shutdown(1);}
                 };
@@ -129,11 +129,35 @@ namespace SecondScreen
 
     internal sealed partial class Dashboard
     {
+        // The Slint dashboard is already alive. Build only what the six utility
+        // panels need; skip the WPF dashboard controls, sensors and music library.
+        internal Dashboard(Settings config)
+        {
+            settings=config;
+            ShowInTaskbar=false;ShowActivated=false;
+            screenCaption=new TextBlock();
+            Action search=()=>NativeHost.Send("video");
+            music=new YouTubePane("",link=>{},term=>search());
+            island=new DynamicIsland(music,search,()=>NativeHost.Send("timer"),()=>NativeHost.Send("skip"));
+            island.ThemeRequested+=()=>{
+                settings.UseLightTheme=!Ui.IsLight;
+                Ui.SetTheme(settings.UseLightTheme);
+                island.ApplyTheme();NativeHost.Send("theme");
+            };
+            windowsNotices=new WindowsNotices(island.AddWindowsNotice,island.SetWindowsNoticeStatus,
+                ()=>settings.NotchNotificationsClearedUtcTicks);
+            island.WindowsHistoryCleared+=()=>{
+                settings.NotchNotificationsClearedUtcTicks=DateTime.UtcNow.Ticks;
+                if(!NativeHost.Test)SaveSettings();
+            };
+            voiceTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(35)};
+            voiceTimer.Tick+=(s,e)=>WatchVoiceRelease();
+        }
         internal void RunPanel(string cmd,string[] paths)
         {
             exitRequested=true;
             NativeHost.App.SessionEnding+=(sender,e)=>{if(island.ScreenRecording)island.StopScreenRecording();};
-            dashboardRoot.Children.Remove(island);
+
             island.ConfigureTools(settings,()=>{if(!NativeHost.Test)SaveSettings();});
             island.ConfigureGemini(()=>GeminiKey.Read(settings.GeminiKeyProtected),RunGeminiAction,
                 ()=>{var w=new SettingsWindow(settings,true,false);if(w.ShowDialog()==true)settings.Save();},
@@ -160,9 +184,10 @@ namespace SecondScreen
         readonly Window view;
         readonly ScrollViewer body;
         IntPtr anchor,handle;
-        int serial,reported=-1;
+        int serial,reported=-1,top=107;
         string active="",label="";
-        bool shown,measuring,noticesStarted;
+        bool shown,measuring,noticesStarted,queued;
+        readonly RectangleGeometry reveal=new RectangleGeometry();
         readonly DispatcherTimer idle=new DispatcherTimer{Interval=TimeSpan.FromSeconds(2)};
         internal InlinePanel(DynamicIsland source,Action voiceShortcut,Action showNotices)
         {
@@ -179,7 +204,11 @@ namespace SecondScreen
             view.MouseEnter+=(s,e)=>{if(shown)Send("enter");};
             view.PreviewKeyDown+=(s,e)=>{if(e.Key==System.Windows.Input.Key.Escape){e.Handled=true;Send("fold");}};
             view.Closing+=(s,e)=>{if(active!=""){e.Cancel=true;Send("fold");}};
-            island.InlineChanged=()=>view.Dispatcher.BeginInvoke(new Action(Measure),DispatcherPriority.Loaded);
+            island.InlineChanged=()=>{
+                if(queued)return;
+                queued=true;
+                view.Dispatcher.BeginInvoke(new Action(()=>{queued=false;Measure();}),DispatcherPriority.Loaded);
+            };
             island.InlineFold=()=>Send("fold");
             island.InlineCapture=selecting=>{if(shown){view.Opacity=selecting?0:1;Send(selecting?"capture":"restore");}};
             idle.Tick+=(s,e)=>{if(!island.NativeBusy){idle.Stop();Send("idle");}};
@@ -216,18 +245,39 @@ namespace SecondScreen
         {
             var fields=line.Split('\t');int id;
             if(fields.Length<2||!int.TryParse(fields[0],out id))return;
-            if(fields[1]=="open"&&fields.Length>=3){
-                serial=id;Open(fields[2],fields.Skip(3).ToArray());return;
+            if(fields[1]=="open"&&fields.Length>=4){
+                int y;
+                if(!int.TryParse(fields[2],out y)||y<40||y>160)return;
+                top=y;serial=id;Open(fields[3],fields.Skip(4).ToArray());return;
+            }
+            if(fields[1]=="warm"){
+                if(active==""){serial=id;idle.Stop();idle.Interval=TimeSpan.FromSeconds(5);idle.Start();}
+                return;
             }
             if(fields[1]=="hide"){
                 serial=id;active="";shown=false;view.Opacity=0;
-                island.CloseInline();view.Hide();idle.Stop();idle.Start();return;
+                island.CloseInline();view.Hide();idle.Stop();idle.Interval=TimeSpan.FromSeconds(5);idle.Start();return;
             }
             if(id!=serial||active=="")return;
             switch(fields[1]){
                 case "place":Place();Measure();break;
                 case "show":
-                    Place();shown=true;view.Opacity=1;
+                    int available;
+                    if(fields.Length<3||!int.TryParse(fields[2],out available))available=reported;
+                    // Show the first rows immediately and reveal the lower rows with the shell.
+                    reveal.BeginAnimation(RectangleGeometry.RectProperty,null);
+                    body.Clip=null;
+                    if(available<reported){
+                        var end=new System.Windows.Rect(0,0,458,reported);
+                        reveal.Rect=end;
+                        body.Clip=reveal;
+                        var clip=new System.Windows.Media.Animation.RectAnimation(
+                            new System.Windows.Rect(0,0,458,Math.Max(0,available)),end,TimeSpan.FromMilliseconds(120)){
+                            DecelerationRatio=0.9,FillBehavior=System.Windows.Media.Animation.FillBehavior.Stop};
+                        clip.Completed+=(s,e)=>{if(id==serial)body.Clip=null;};
+                        reveal.BeginAnimation(RectangleGeometry.RectProperty,clip);
+                    }
+                    shown=true;view.Opacity=1;
                     if(active=="gemini"&&!NativeHost.Test){view.Activate();island.FocusInline();}
                     Send("shown");break;
                 case "leave":if(!view.IsMouseOver&&!island.InlineEngaged)Send("outside");break;
@@ -247,10 +297,13 @@ namespace SecondScreen
             Rect r;
             if(anchor==IntPtr.Zero||!GetWindowRect(anchor,out r))return;
             double scale=GetDpiForWindow(anchor)/96.0;
-            int width=(int)Math.Round(458*scale),y=r.T+(int)Math.Round(45*scale);
+            int width=(int)Math.Round(458*scale),y=r.T+(int)Math.Round(top*scale);
             var area=Screen.FromHandle(anchor).Bounds;
             body.MaxHeight=Math.Max(100,Math.Min(590,(area.Bottom-y)/scale-42));
-            SetWindowPos(handle,IntPtr.Zero,r.L+(r.R-r.L-width)/2,y,width,0,0x0015);
+            int x=r.L+(r.R-r.L-width)/2;
+            Rect current;
+            if(!GetWindowRect(handle,out current)||current.L!=x||current.T!=y)
+                SetWindowPos(handle,IntPtr.Zero,x,y,width,0,0x0015);
         }
         void Measure()
         {

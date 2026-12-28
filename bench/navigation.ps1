@@ -1,4 +1,4 @@
-param([switch]$Floating,[switch]$Light,[switch]$Installed,[switch]$Clicks)
+param([switch]$Floating,[switch]$Light,[switch]$Installed,[switch]$Clicks,[switch]$Direct)
 $ErrorActionPreference='Stop'
 $bundle=(Resolve-Path "$PSScriptRoot/../bundle").Path
 $qa="$PSScriptRoot/out/panel-profile"
@@ -25,7 +25,14 @@ try {
  }
  function CheckPanel([string]$key){
     $line=$p.StandardOutput.ReadLineAsync()
-    if($Clicks -and $key -eq "controls"){
+    if($Direct -and $key -ne "notices"){
+       $idx=@("gemini","controls","tools","display","clipboard","video","drop").IndexOf($key)
+       if($idx -lt 0){throw "Invalid tab"}
+       $y=if($idx -eq 2 -or $idx -eq 4){90}else{62}
+       [FrameProbe]::ClickTest($h,(56+($idx+0.5)*418/7),$y)
+       Start-Sleep -Milliseconds 55
+       SendStep open 60
+    }elseif($Clicks -and $key -eq "controls"){
        [FrameProbe]::ClickTest($h,(56+1.5*418/7),62)
        Start-Sleep -Milliseconds 55
        SendStep open 60
@@ -40,14 +47,23 @@ try {
     $offset=($r.r+$r.x-$base.x-$base.r)/2
     $dy=$r.y-$base.y
     "$key offset=$offset y=$dy content=$($r.r-$r.x)x$($r.b-$r.y) measured=$dims"
-    if([Math]::Abs($offset) -gt 1.5 -or [Math]::Abs($dy-45*$dpi/96) -gt 1.5 -or [Math]::Abs(($r.r-$r.x)-458*$dpi/96) -gt 2 -or $r.b -gt ([FrameProbe]::Bounds($h).b+1)){throw "Panel position mismatch $key"}
+    if([Math]::Abs($offset) -gt 1.5 -or [Math]::Abs($dy-107*$dpi/96) -gt 1.5 -or [Math]::Abs(($r.r-$r.x)-458*$dpi/96) -gt 2 -or $r.b -gt ([FrameProbe]::Bounds($h).b+1)){throw "Panel position mismatch $key"}
  }
  SendStep open 650
  foreach($key in 'controls','gemini','tools','drop','clipboard','notices'){
    CheckPanel $key
+   if($Direct){continue}
    if($Clicks){[FrameProbe]::ClickTest($h,49.5,22.5);Start-Sleep -Milliseconds 45;SendStep open 250}else{SendStep home 285}
    CheckShell
    if([FrameProbe]::Panel($h).ToInt64()){throw "Content stayed on Home after $key"}
+ }
+ if($Direct){
+    foreach($section in @('page-1','page-2','page-3','display','home')){
+       SendStep $section 300;CheckShell
+       if([FrameProbe]::Panel($h).ToInt64()){throw "Previous panel visible on $section"}
+       CheckPanel "controls"
+    }
+    SendStep home 320; CheckShell
  }
  SendStep tools 5;SendStep home 5;SendStep controls 5;SendStep home 15
  SendStep page-next 310;CheckShell

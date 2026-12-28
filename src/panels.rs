@@ -71,6 +71,15 @@ impl Panel {
     }
 }
 impl App {
+    pub(super) fn warm_panel(&mut self) {
+        if !self.i.get_opened() || self.panel.requested || self.panel.process.is_some() {
+            return;
+        }
+        let anchor = win::hwnd(self.i.window()) as usize;
+        if self.panel.connect(anchor, self.off).is_ok() {
+            self.panel.send("warm");
+        }
+    }
     pub(super) fn open_panel(&mut self, cmd: &str, files: &[String]) -> bool {
         let Some(label) = title(cmd) else {
             return false;
@@ -79,8 +88,15 @@ impl App {
             return true;
         }
         self.leave.stop();
+        if self.panel.requested
+            && self.i.get_panel_title() == label
+            && files.is_empty()
+            && cmd != "voice"
+        {
+            return true;
+        }
         self.panel.serial += 1;
-        let mut message = format!("open\t{cmd}");
+        let mut message = format!("open\t{}\t{cmd}", self.i.get_panel_top() as i32);
         for file in files.iter().filter(|s| !s.contains(['\r', '\n', '\t'])) {
             message.push('\t');
             message.push_str(file);
@@ -96,7 +112,8 @@ impl App {
         self.panel.requested = true;
         self.panel.reveal = false;
         self.i.set_picking(false);
-        self.i.set_panel_height(0);
+        // Keep the current height until the next page has measured. Avoid a
+        // shrink-then-grow transition on every switch between utilities.
         self.i.set_panel_ready(false);
         self.i.set_panel_title(label.into());
         self.i.set_opened(true);
@@ -126,11 +143,12 @@ impl App {
     }
     pub(super) fn reveal_panel(&mut self) {
         if self.panel.reveal
-            && self.i.get_body_h() >= self.i.get_open_height() - 2.
+            && self.i.get_body_h() >= self.i.get_panel_top() + 32.
             && self.i.get_body_w() >= 487.
         {
             self.panel.reveal = false;
-            self.panel.send("show");
+            let available = (self.i.get_body_h() - self.i.get_panel_top() - 18.).max(0.) as i32;
+            self.panel.send(&format!("show\t{available}"));
         }
     }
     pub(super) fn outside_panel(&mut self) {
@@ -150,6 +168,7 @@ impl App {
                     | "previous"
                     | "next"
                     | "timer"
+                    | "skip"
                     | "video"
                     | "queue"
                     | "theme"

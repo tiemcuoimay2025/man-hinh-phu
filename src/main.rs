@@ -187,7 +187,7 @@ impl Spring {
         self.velocity = 0.;
     }
     fn step(&mut self, goal: f32, mut dt: f32, page: bool) -> bool {
-        let (k, c) = if page { (1225., 70.) } else { (320., 28.) };
+        let (k, c) = if page { (3025., 110.) } else { (320., 28.) };
         if page && self.velocity * (self.position - goal) > 0. {
             self.velocity = 0.;
         }
@@ -1033,6 +1033,7 @@ impl App {
                 let _ = self.about.show();
             }
             "notch-dpi" => self.resize(false),
+            "warm-tools" => self.warm_panel(),
             s if s.starts_with("page-") && self.i.get_opened() && !self.i.get_picking() => {
                 self.hide_panel();
                 let n = self.i.get_pages().row_count().max(1) as i32;
@@ -1046,14 +1047,11 @@ impl App {
                 self.resize(true);
             }
             "open" | "home" => {
+                self.leave.stop();
                 if cmd == "home" {
                     self.hide_panel();
-                    self.i.set_page(0);
-                    self.resize(true);
-                }
-                self.leave.stop();
-                if cmd == "home" && self.i.get_picking() {
                     self.i.set_picking(false);
+                    self.i.set_page(0);
                     self.resize(true);
                 }
                 if !self.i.get_opened() {

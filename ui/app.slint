@@ -294,7 +294,12 @@ export component Island inherits Window {
     property <length> rim:edge ? 0.75px : 0px;
     property <length> rad:min(28px,body-h * 0.46px);
     property <length> shoulder:docked ? min(14px,body-h * 0.35px) : 0px;
-    out property <float> open-height:in-panel ? max(202, panel-height + 72) : picking ? max(182,64 + 43 * screens.length) : (notice == "" ? 202 : 238);
+    // The command row and header stay in the same place while just the page changes.
+    out property <float> panel-top:commands.length > 0 ? 107 : 45;
+    property <bool> home-page:active == "home";
+    out property <float> open-height:in-panel ? max(202,panel-top + panel-height + 28)
+        : picking ? max(202,panel-top + 19 + 43 * screens.length)
+        : panel-top + (home-page ? 95 : 157) + (notice == "" ? 0 : 36);
     shell := Rectangle {
         x:(parent.width - self.width) / 2;y:0;width:root.body-w * 1px;height:root.body-h * 1px;
         border-radius:root.rad;border-top-left-radius:root.docked ? 0px : root.rad;border-top-right-radius:root.docked ? 0px : root.rad;
@@ -329,10 +334,30 @@ export component Island inherits Window {
             if root.pet > 0: Pet {x:373px;y:10px;width:25px;height:23px;kind:root.pet;moving:root.moving;}
             NotchButton {x:409px;y:8px;icon:"settings";ink:Skin.dim;flat:true;hint:"Cài đặt";}
             NotchButton {x:444px;y:8px;icon:"fold";flat:true;ink:Skin.dim;hint:"Thu gọn";}
-            if root.picking: Rectangle {x:19px;width:452px;y:48px;
+            for tool[i] in root.commands: Rectangle {
+                x:36px + i * self.width; y:43px; width:418px / max(1,root.commands.length); height:59px;
+                property <color> tint:tool == "controls" || tool == "gemini" ? Skin.violet : tool == "clipboard" || tool == "drop" ? Skin.mint : tool == "video" ? Skin.red : Skin.blue;
+                property <string> caption:tool == "gemini" ? "Gemini" : tool == "controls" ? "Điều khiển" : tool == "notices" ? "Tin báo" : tool == "clipboard" ? "Clipboard" : tool == "drop" ? "Drop" : tool == "tools" ? "Công cụ" : tool == "display" ? "Màn hình" : "Tìm nhạc";
+                property <bool> selected:tool == "display" ? root.picking : root.in-panel && (self.caption == root.panel-title || (tool == "drop" && root.panel-title == "Notch Drop") || (tool == "notices" && root.panel-title == "Thông báo"));
+                Rectangle {y:1px;width:36px;height:36px;border-radius:18px;
+                    property <color> symbol:parent.tint;
+                    background:hit.pressed ? parent.tint.with-alpha(0.36) : parent.selected ? parent.tint.with-alpha(0.22) : hit.has-hover ? Skin.key.brighter(18%) : Skin.key;
+                    border-width:1px;border-color:parent.selected || hit.has-hover ? parent.tint : Skin.edge;
+                    animate background,border-color {duration:70ms;}
+                    NotchIcon {icon:tool;ink:parent.symbol;}
+                }
+                T {y:38px;height:20px;width:100%;horizontal-alignment:center;font-size:10px;color:parent.selected || hit.has-hover ? parent.tint : Skin.dim;text:parent.caption;}
+                hit := TouchArea {mouse-cursor:pointer;accessible-role:button;accessible-label:parent.caption;
+                    changed has-hover => {
+                        if self.has-hover && root.opened && tool != "display" && tool != "video" {root.action("warm-tools");}
+                    }
+                    clicked=>{root.action(tool);}
+                }
+            }
+            if root.picking: Rectangle {x:19px;width:452px;y:root.panel-top * 1px;
                 for s[i] in root.screens: NotchButton {x:0;y:i * 43px;width:100%;height:36px;label:s;icon:"display";cmd:"choose-" + i;}
             }
-            if root.in-panel: Rectangle {x:0;y:43px;width:490px;height:parent.height - self.y;
+            if root.in-panel: Rectangle {x:0;y:root.panel-top * 1px;width:490px;height:parent.height - self.y;
                 if !root.panel-ready: T {height:27px;width:100%;font-size:12px;horizontal-alignment:center;color:Skin.dim;text:"Đang mở…";}
                 HorizontalLayout {y:parent.height - 25px;height:22px;alignment:center;
                     for k[i] in root.pages: Rectangle {width:18px;
@@ -341,23 +366,18 @@ export component Island inherits Window {
                     }
                 }
             }
-            if !root.picking && !root.in-panel: Rectangle {x:0;y:43px;width:490px;height:parent.height - self.y;
+            if !root.picking && !root.in-panel: Rectangle {x:0;y:root.panel-top * 1px;width:490px;height:parent.height - self.y;
                 if root.notice != "": B {x:24px;y:0;label:root.notice;cmd:"notice";height:29px;size:12px;ink:Skin.blue;width:442px;}
-                viewport := Rectangle {x:36px;y:root.notice != "" ? 36px : 0px;width:418px;height:128px;clip:true;
+                viewport := Rectangle {x:36px;y:root.notice != "" ? 36px : 0px;width:418px;height:root.home-page ? 66px : 128px;clip:true;
                     for key[idx] in root.pages: Rectangle {
-                        x:(idx - root.page) * 94px; y:0;width:418px;height:128px;
+                        x:(idx - root.page) * 56px; y:0;width:418px;height:128px;
                         visible:self.opacity > 0;
                         opacity:idx == root.page ? 1 : 0;
-                        animate x {duration:265ms;easing:cubic-bezier(0.22,0.81,0.28,1);}
-                        animate opacity {duration:160ms;easing:ease-in-out;}
+                        animate x {duration:165ms;easing:cubic-bezier(0.22,0.81,0.28,1);}
+                        animate opacity {duration:105ms;easing:ease-in-out;}
                         if key == "home": Rectangle {
-                            for tool[i] in root.commands: Rectangle {x:i * parent.width / max(1,root.commands.length); y:root.quick.length > 0 ? 1px : 29px;
-                                width:parent.width / max(1,root.commands.length);height:64px;
-                                NotchButton {y:0;width:36px;height:36px;icon:tool;ink:tool == "controls" || tool == "gemini" ? Skin.violet : tool == "clipboard" || tool == "drop" ? Skin.mint : tool == "video" ? Skin.red : Skin.blue;}
-                                T {y:38px;height:21px;width:100%;horizontal-alignment:center;font-size:10px;color:Skin.dim;
-                                    text:tool == "gemini" ? "Gemini" : tool == "controls" ? "Điều khiển" : tool == "notices" ? "Tin báo" : tool == "clipboard" ? "Clipboard" : tool == "drop" ? "Drop" : tool == "tools" ? "Công cụ" : tool == "display" ? "Màn hình" : "Tìm nhạc";}
-                            }
-                            if root.quick.length > 0: Rectangle {x:0;y:66px;height:60px;width:100%;
+                            if root.quick.length == 0: T {x:0;y:0;height:60px;width:100%;text:"Chọn tiện ích ở hàng trên";horizontal-alignment:center;font-size:12px;color:Skin.dim;}
+                            if root.quick.length > 0: Rectangle {x:0;y:0px;height:60px;width:100%;
                                 T {x:3px;y:0;height:21px;text:"Mở nhanh";font-size:11px;color:Skin.dim;}
                                 for s[i] in root.quick: NotchButton {x:i * parent.width / max(1,root.quick.length);width:parent.width / max(1,root.quick.length) - 4px;y:24px;height:33px;
                                     label:s;cmd:root.quick-actions[i];icon:self.cmd == "quick-chatgpt" ? "gemini" : self.cmd == "quick-browser" ? "browser" : self.cmd == "quick-explorer" ? "explorer" : self.cmd == "quick-code" ? "code" : self.cmd == "quick-settings" ? "settings" : "custom";ink:self.cmd == "quick-chatgpt" ? Skin.mint : Skin.blue;}
@@ -412,10 +432,10 @@ export component Island inherits Window {
 
                     }
                 }
-                if root.pages.length > 1: Rectangle {x:0;y:viewport.y;width:490px;height:151px;
-                    NotchButton {x:6px;y:50px;width:23px;height:23px;icon:"left";cmd:"page-prev";ink:Skin.dim;hint:"Trang trước";}
-                    NotchButton {x:461px;y:50px;width:23px;height:23px;icon:"right";cmd:"page-next";ink:Skin.dim;hint:"Trang tiếp theo";}
-                    HorizontalLayout {y:131px;height:22px;alignment:center;spacing:0px;
+                if root.pages.length > 1: Rectangle {x:0;y:viewport.y;width:490px;height:viewport.height + 24px;
+                    NotchButton {x:6px;y:viewport.height / 2 - 12px;width:23px;height:23px;icon:"left";cmd:"page-prev";ink:Skin.dim;hint:"Trang trước";}
+                    NotchButton {x:461px;y:viewport.height / 2 - 12px;width:23px;height:23px;icon:"right";cmd:"page-next";ink:Skin.dim;hint:"Trang tiếp theo";}
+                    HorizontalLayout {y:viewport.height + 2px;height:22px;alignment:center;spacing:0px;
                         for k[i] in root.pages: Rectangle {width:i == root.page ? 24px : 15px;
                             animate width {duration:180ms;easing:ease-out;}
                             Rectangle {width:i == root.page ? 18px : 6px;height:6px;border-radius:3px;background:i == root.page ? Skin.fg : Skin.dim.with-alpha(0.5);
@@ -452,6 +472,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.2";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.3";color:Skin.dim;font-size:11px;}
     }
 }
