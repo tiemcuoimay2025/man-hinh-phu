@@ -624,6 +624,7 @@ namespace SecondScreen
                         if (!closing && settings.On(Feature.YouTube)) music.PlayTrack(item);
                     }), DispatcherPriority.Loaded);
                 }, term => OpenMusicBrowser(term, target));
+                window.AccountRequested += () => OpenMusicBrowser(null, target, account:true);
                 window.BindPlayer(music);
                 quickMusic = window;
                 window.Closing += (s,e) => returnFocus = window.IsActive && !closing && priorWindow != IntPtr.Zero;
@@ -656,7 +657,7 @@ namespace SecondScreen
             quickMusic.Begin(query,showQueue);
         }
 
-        private void OpenMusicBrowser(string query, Screen target, string watchUrl = null, bool library = false)
+        private void OpenMusicBrowser(string query, Screen target, string watchUrl = null, bool library = false, bool account = false)
         {
             if (closing || !settings.On(Feature.YouTube)) return;
             if (musicSearch != null)
@@ -700,6 +701,7 @@ namespace SecondScreen
                 music.SendMedia("pause");
                 musicSearch.Watch(watchUrl);
             }
+            else if (account) musicSearch.ShowAccount();
             else if (library) musicSearch.ShowLibrary();
             else musicSearch.FocusQuery();
         }

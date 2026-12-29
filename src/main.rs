@@ -1162,8 +1162,8 @@ impl App {
             "stop" => self.stop(),
             "notice" => self.dialog("notices"),
             "save-error" => self.publish("Chưa lưu được cài đặt"),
-            "video" | "queue" | "like" | "toggle" | "previous" | "next" | "louder" | "quieter"
-            | "repeat" | "shuffle" | "minimize" | "cycle" => self.music(cmd),
+            "video" | "library" | "queue" | "like" | "toggle" | "previous" | "next" | "louder"
+            | "quieter" | "repeat" | "shuffle" | "minimize" | "cycle" => self.music(cmd),
             "settings" => {
                 self.action("fold");
                 let _ = self.prefs.show();

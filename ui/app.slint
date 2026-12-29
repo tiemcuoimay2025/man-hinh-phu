@@ -198,7 +198,7 @@ export component Board inherits Window {
                 T {x:534 * root.u;y:72 * root.u;height:68 * root.u;width:210 * root.u;wrap:word-wrap;text:root.title-video;font-size:16 * root.u;font-weight:600;}
                 T {x:534 * root.u;y:144 * root.u;height:38 * root.u;width:210 * root.u;wrap:word-wrap;text:root.video-note;color:Skin.dim;font-size:12 * root.u;}
                 B {x:533 * root.u;y:parent.height - 119 * root.u;width:100 * root.u;label:"Hàng đợi";cmd:"queue";ink:Skin.blue;}
-                B {x:641 * root.u;y:parent.height - 119 * root.u;width:100 * root.u;label:"Thư viện";cmd:"video";}
+                B {x:641 * root.u;y:parent.height - 119 * root.u;width:100 * root.u;label:"Thư viện";cmd:"library";}
                 Bar {x:21 * root.u;y:parent.height - 58 * root.u;width:720 * root.u;tint:Skin.red;percent:root.elapsed;}
                 for s[i] in ["","","",root.playing ? "" : "","","",""]: B {x:(i < 2 ? 14 + i * 43 : i < 5 ? 259 + i * 52 - 104 : 444 + i * 42) * root.u;y:parent.height - 43 * root.u;width:36 * root.u;height:34 * root.u;label:s;glyph:true;size:16 * root.u;cmd:["shuffle","repeat","previous","toggle","next","quieter","louder"][i];fill:i == 3 ? Skin.red : Skin.key;ink:i == 3 ? Skin.base : Skin.fg;}
             }
@@ -474,6 +474,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.6";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.7";color:Skin.dim;font-size:11px;}
     }
 }

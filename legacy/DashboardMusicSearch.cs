@@ -45,10 +45,11 @@ namespace SecondScreen
                     const avatar = header?.querySelector('#avatar-btn, ytd-topbar-menu-button-renderer #avatar, ytmusic-settings-button #avatar');
                     const signIn = header?.querySelector('a[href*=""accounts.google.com/""], a[href^=""/signin""]');
                     const loggedIn = window.ytcfg?.get?.('LOGGED_IN');
-                    const guest = !avatar && loggedIn !== true && (!!signIn || loggedIn === false);
-                    if (guest === last) return;
-                    last = guest;
-                    window.chrome.webview.postMessage(guest ? 'youtube:guest' : 'youtube:hide-login');
+                    const state = avatar || loggedIn === true ? 'youtube:account' :
+                        signIn || loggedIn === false ? 'youtube:guest' : null;
+                    if (!state || state === last) return;
+                    last = state;
+                    window.chrome.webview.postMessage(state);
                 }
                 document.addEventListener('DOMContentLoaded', refresh, {once:true});
                 document.addEventListener('yt-navigate-finish', schedule);
@@ -120,10 +121,9 @@ namespace SecondScreen
             results = new WebView2CompositionControl();
             UpdateTheme();
             status = Ui.Text("Đang mở tìm kiếm YouTube…", 13, Ui.Muted);
-            var home = Ui.Button("Trang chủ", () => Navigate(Home));
+            var home = Ui.Button("Trang chủ", () => Find(""));
             var library = Ui.Button("Thư viện", ShowLibrary);
-            login = Ui.Button("Đăng nhập", () => { results.Focus(); Navigate(SignIn); }, Ui.Blue, "Đăng nhập YouTube riêng cho ứng dụng");
-            login.Visibility = Visibility.Collapsed;
+            login = Ui.Button(YouTubeProfile.AccountLabel, ShowAccount, Ui.Blue, "Tài khoản YouTube riêng của ứng dụng");
             var navigation = Ui.Row(Ui.Horizontal(home, Ui.Space(7), library), login);
             var layout = Ui.Rows(34, 9, 33, 9, -1, 7, 20);
             layout.Margin = new Thickness(13);
@@ -179,9 +179,11 @@ namespace SecondScreen
                     if (host != "www.youtube.com" && host != "music.youtube.com" && host != "m.youtube.com" && host != "youtube.com") return;
                     switch (args.WebMessageAsJson)
                     {
-                        case "\"youtube:guest\"": login.Visibility = Visibility.Visible; break;
-                        case "\"youtube:hide-login\"": login.Visibility = Visibility.Collapsed; break;
+                        case "\"youtube:guest\"": YouTubeProfile.RememberAccount(false); break;
+                        case "\"youtube:account\"": YouTubeProfile.RememberAccount(true); break;
+                        default: return;
                     }
+                    login.Content = YouTubeProfile.AccountLabel;
                 };
                 core.NavigationStarting += (sender, args) =>
                 {
@@ -206,7 +208,6 @@ namespace SecondScreen
                 };
                 core.SourceChanged += (sender, args) =>
                 {
-                    if (args.IsNewDocument) login.Visibility = Visibility.Collapsed;
                     UpdateSelection(!args.IsNewDocument);
                 };
                 core.NavigationCompleted += (sender, args) =>
@@ -251,9 +252,11 @@ namespace SecondScreen
             playHere.IsEnabled = false;
             if (!Allowed(source)) return;
             var uri = new Uri(source);
+            login.IsEnabled = true;
             if (uri.Host == "accounts.google.com" || uri.Host == "accounts.youtube.com" ||
                 uri.Host == "consent.google.com" || uri.Host == "consent.youtube.com" || uri.AbsolutePath.StartsWith("/signin"))
             {
+                login.IsEnabled = false;
                 SetStatus(uri.Host + "  ·  Nếu Google từ chối đăng nhập, bấm Trang chủ để dùng tiếp.");
                 return;
             }
@@ -265,7 +268,12 @@ namespace SecondScreen
                 link == null ? "Chọn video hoặc playlist để phát trên bảng." : "Bấm Phát trên bảng để chuyển bài vào khung phát.");
         }
 
-        internal void ShowLibrary() { Navigate(Home + "feed/you"); }
+        internal void ShowLibrary() { query.Clear(); Navigate(Home + "feed/you"); }
+        internal void ShowAccount()
+        {
+            results.Focus();
+            Navigate(YouTubeProfile.HasAccount ? Home + "account" : SignIn);
+        }
 
         public void Watch(string address)
         {
