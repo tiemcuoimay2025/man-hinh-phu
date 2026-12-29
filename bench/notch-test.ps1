@@ -1,10 +1,11 @@
-param([string]$Label="new",[switch]$Float,[switch]$Slim,[switch]$Light,[switch]$AllPages,[switch]$LikeInstalled)
+param([string]$Label="new",[switch]$Float,[switch]$Slim,[switch]$Light,[switch]$AllPages,[switch]$LikeInstalled,[switch]$NoEdge)
 $ErrorActionPreference="Stop"
 $bundle=(Resolve-Path "$PSScriptRoot/../bundle").Path
 $qa="$PSScriptRoot/out/isolated-$Label"
 $null=New-Item -ItemType Directory -Force "$qa/ManHinhPhu.Native"
 $settings=@{NotchAttached=!$Float;NotchSlim=[bool]$Slim;UseLightTheme=[bool]$Light;NotchAvoidBrowserTabs=$false;NotchWindowsNotifications=$false;ManualAiRefresh=$true;DashboardEnabled=$false;DisabledFeatures=@('Weather','Vps','VpsAlert','MusicShortcut','Voice');NotchPet=1}
 if($LikeInstalled){$settings.QuickLaunchHidden=@("code","settings");$settings.DisabledFeatures+=@("NotchAi")}
+$settings.NotchEdgeLight=!$NoEdge
 $settings|ConvertTo-Json|Set-Content "$qa/ManHinhPhu.Native/settings.json" -Encoding utf8
 $psi=[Diagnostics.ProcessStartInfo]::new("$bundle/Man-hinh-phu-Native.exe",'--qa')
 $psi.UseShellExecute=$false;$psi.RedirectStandardInput=$true;$psi.RedirectStandardError=$true;$psi.CreateNoWindow=$true
@@ -32,6 +33,33 @@ try {
  & "$PSScriptRoot/frame.ps1" -AppId $p.Id -Stress
  SaveNotchFrame expanded
  Add-Type -AssemblyName System.Drawing
+ if(!$Float){
+   foreach($state in 'folded','expanded'){
+     $frame=[Drawing.Bitmap]::FromFile("$PSScriptRoot/out/$Label-$state.png")
+     try{
+       $scale=$frame.Width/530.0
+       if($frame.GetPixel([int]($frame.Width/2),0).A -lt 250){throw "Gap at top of $state"}
+       if($state -eq 'folded' -and $Slim){continue}
+       $left=[int]([Math]::Round(($frame.Width-$(if($state -eq 'folded'){240}else{490})*$scale)/2))
+       foreach($side in 'left','right'){
+         # At the top of each shoulder, a second vertical stroke would leave
+         # a separate band of colored pixels directly above the straight side.
+         for($y=1;$y -le [int](4*$scale);$y++){
+           $bands=0;$prev=$false
+           for($dx=-[int](15*$scale);$dx -le [int](2*$scale);$dx++){
+             $x=if($side -eq 'left'){$left+$dx}else{$frame.Width-1-$left-$dx}
+             $px=$frame.GetPixel($x,$y)
+             $ink=$px.A -gt 12 -and ([Math]::Max($px.R,[Math]::Max($px.G,$px.B)) - [Math]::Min($px.R,[Math]::Min($px.G,$px.B))) -gt 18
+             if($ink -and !$prev){$bands++}
+             $prev=$ink
+           }
+           if($bands -ne [int](!$NoEdge)){throw "$state $side shoulder has $bands strokes at row $y"}
+         }
+       }
+     }finally{$frame.Dispose()}
+   }
+   "PASS docked shoulders (edge=$(!$NoEdge))"
+ }
  $bitmap=[Drawing.Bitmap]::FromFile("$PSScriptRoot/out/$Label-expanded.png")
  try {
    $levels=[Collections.Generic.HashSet[int]]::new()

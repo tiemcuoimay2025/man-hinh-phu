@@ -290,7 +290,9 @@ export component Island inherits Window {
     in property <image> cover;
     in property <bool> has-cover;
     property <string> active:pages.length > 0 ? pages[page] : "home";
-    property <float> blend:clamp((body-h - 72) / 94,0,1);
+    // Keep the outer buttons inside the shell while width and height spring independently.
+    property <float> blend:min(clamp((body-h - 72) / 94,0,1),clamp((body-w - 478) / 12,0,1));
+    property <float> compact-opacity:clamp((body-h - 22) / 14,0,1) * clamp((482 - body-w) / 80,0,1);
     property <length> rim:edge ? 0.75px : 0px;
     property <length> rad:min(28px,body-h * 0.46px);
     property <length> shoulder:docked ? min(14px,body-h * 0.35px) : 0px;
@@ -302,23 +304,41 @@ export component Island inherits Window {
         : panel-top + (home-page ? 95 : 157) + (notice == "" ? 0 : 36);
     shell := Rectangle {
         x:(parent.width - self.width) / 2;y:0;width:root.body-w * 1px;height:root.body-h * 1px;
-        border-radius:root.rad;border-top-left-radius:root.docked ? 0px : root.rad;border-top-right-radius:root.docked ? 0px : root.rad;
-        background:root.edge ? @linear-gradient(115deg,root.start-color,root.accent,root.end-color) : (Skin.light ? #f7f8fa : #040405);
-        if root.docked: Rectangle {x:-root.shoulder;y:0;width:parent.width + 2 * root.shoulder;height:root.shoulder;
-            Path {x:0;y:0;width:root.shoulder + 0.5px;height:root.shoulder;viewbox-width:14;viewbox-height:14;commands:"M0,0 C7.732,0 14,6.268 14,14 L14,0 Z";fill:Skin.light ? #f7f8fa : #040405;}
-            Path {x:parent.width - root.shoulder - 0.5px;y:0;width:root.shoulder + 0.5px;height:root.shoulder;viewbox-width:14;viewbox-height:14;commands:"M14,0 C6.268,0 0,6.268 0,14 L0,0 Z";fill:Skin.light ? #f7f8fa : #040405;}
-            if root.edge: Path {x:0;y:0;width:root.shoulder + 0.5px;height:root.shoulder;viewbox-width:14;viewbox-height:14;commands:"M0,0 C7.732,0 14,6.268 14,14";stroke:root.start-color;stroke-width:root.rim;}
-            if root.edge: Path {x:parent.width - root.shoulder - 0.5px;y:0;width:root.shoulder + 0.5px;height:root.shoulder;viewbox-width:14;viewbox-height:14;commands:"M14,0 C6.268,0 0,6.268 0,14";stroke:root.end-color;stroke-width:root.rim;}
+        property <color> surface:Skin.light ? #f7f8fa : #040405;
+        property <brush> outline:@linear-gradient(115deg,root.start-color,root.accent,root.end-color);
+        // One open contour. Fill closes across the top, while the stroke only
+        // follows the two concave shoulders, sides and rounded base.
+        if root.docked: Path {
+            x:-root.shoulder; y:0; width:shell.width + 2 * root.shoulder; height:shell.height;
+            property <float> s:root.shoulder / 1px;
+            property <float> r:root.rad / 1px;
+            property <float> w:root.body-w + 2 * s;
+            // Coordinates already match the shell. Automatic fitting would inset
+            // the top by half a stroke and narrow the short, collapsed states.
+            property <float> h:root.body-h - root.rim / 2px;
+            fit:preserve;
+            fill:shell.surface; stroke:shell.outline; stroke-width:root.rim;
+            MoveTo {x:0; y:0;}
+            ArcTo {x:s; y:s; radius-x:s; radius-y:s; sweep:true;}
+            LineTo {x:s; y:h - r;}
+            ArcTo {x:s + r; y:h; radius-x:r; radius-y:r; sweep:false;}
+            LineTo {x:w - s - r; y:h;}
+            ArcTo {x:w - s; y:h - r; radius-x:r; radius-y:r; sweep:false;}
+            LineTo {x:w - s; y:s;}
+            ArcTo {x:w; y:0; radius-x:s; radius-y:s; sweep:true;}
         }
-        Rectangle {x:root.rim;y:root.docked ? 0px : root.rim;width:parent.width - 2 * root.rim;height:max(0px,parent.height - root.rim - self.y);
-            border-radius:max(0px,root.rad - root.rim);border-top-left-radius:root.docked ? 0px : self.border-radius;border-top-right-radius:root.docked ? 0px : self.border-radius;
-            background:Skin.light ? #f7f8fa : #040405;
+        if !root.docked: Rectangle {
+            width:100%; height:100%; border-radius:root.rad;
+            background:root.edge ? shell.outline : shell.surface;
+            Rectangle {x:root.rim; y:root.rim; width:parent.width - 2 * root.rim; height:parent.height - 2 * root.rim;
+                border-radius:max(0px,root.rad - root.rim); background:shell.surface;
+            }
         }
         Rectangle {x:0;y:0; width:100%;height:100%;clip:true;
         if root.body-h < 22: Rectangle {width:28px;height:1.5px;border-radius:1px;background:Skin.dim;}
-        if root.body-h >= 22 && root.blend < 1: Rectangle {
+        if root.compact-opacity > 0: Rectangle {
             width:min(parent.width,root.notice != "" ? 312px : (root.pet > 0 ? 240px : 206px));height:36px;y:(parent.height - self.height) / 2;
-            opacity:(1 - root.blend) * clamp((root.body-h - 22) / 14,0,1);
+            opacity:root.compact-opacity;
             NotchIcon {x:15px;icon:root.notice != "" ? "notices" : "clock";ink:Skin.gold;}
             T {x:40px;width:root.notice != "" ? parent.width - 87px : 98px;text:root.notice != "" ? root.notice : root.timing ? "Pomodoro" : root.time;font-size:root.notice == "" && !root.timing ? 15px : 12px;font-weight:600;}
             if root.notice == "": T {x:parent.width - self.width - (root.pet > 0 ? 45px : 13px);width:94px;text:root.timing ? root.countdown : root.today;color:root.timing ? Skin.gold : Skin.dim;font-size:12px;font-weight:600;horizontal-alignment:right;}

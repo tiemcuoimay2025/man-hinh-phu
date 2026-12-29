@@ -23,7 +23,7 @@ CRCCheck force
 BrandingText "Minh Tâm Đoàn"
 Caption "Cài đặt Màn hình phụ"
 UninstallCaption "Gỡ Màn hình phụ"
-!define VERSION "1.1.3"
+!define VERSION "1.1.4"
 VIProductVersion "${VERSION}.0"
 VIAddVersionKey /LANG=1066 "ProductName" "${APP}"
 VIAddVersionKey /LANG=1066 "FileDescription" "Cài đặt Màn hình phụ cho Windows x64"
