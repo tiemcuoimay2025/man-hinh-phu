@@ -66,6 +66,11 @@ public class FrameProbe {
     SendMessageTimeoutW(w,0x201,(IntPtr)1,pt,2,500,out v);
     SendMessageTimeoutW(w,0x202,IntPtr.Zero,pt,2,500,out v);
  }
+ public static void Wheel(IntPtr w,int delta){
+    var r=Bounds(w);if(r.r>=0 || r.x!=-15000)throw new Exception("Offscreen test window required");
+    IntPtr v;
+    SendMessageTimeoutW(w,0x20A,(IntPtr)(delta<<16),(IntPtr)(((r.y+60)<<16)|((r.x+200)&65535)),2,500,out v);
+ }
  public static void Hover(IntPtr w,bool active){
     var r=Bounds(w);IntPtr v;
     SendMessageTimeoutW(w,active?0x200:0x2A3,IntPtr.Zero,(IntPtr)((r.r-r.x)/2+65536),2,500,out v);

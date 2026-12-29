@@ -4,7 +4,7 @@ $bundle=(Resolve-Path "$PSScriptRoot/../bundle").Path
 $qa="$PSScriptRoot/out/isolated-$Label"
 $null=New-Item -ItemType Directory -Force "$qa/ManHinhPhu.Native"
 $settings=@{NotchAttached=!$Float;NotchSlim=[bool]$Slim;UseLightTheme=[bool]$Light;NotchAvoidBrowserTabs=$false;NotchWindowsNotifications=$false;ManualAiRefresh=$true;DashboardEnabled=$false;DisabledFeatures=@('Weather','Vps','VpsAlert','MusicShortcut','Voice');NotchPet=1}
-if($LikeInstalled){$settings.QuickLaunchHidden=@("code","settings");$settings.DisabledFeatures+=@("NotchAi")}
+if($LikeInstalled){$settings.QuickLaunchHidden=@("code","settings");$settings.DisabledFeatures+=@("NotchAi");$settings.NotchWindowsNotifications=$true}
 $settings.NotchEdgeLight=!$NoEdge
 $settings|ConvertTo-Json|Set-Content "$qa/ManHinhPhu.Native/settings.json" -Encoding utf8
 $psi=[Diagnostics.ProcessStartInfo]::new("$bundle/Man-hinh-phu-Native.exe",'--qa')
@@ -68,7 +68,36 @@ try {
    if($levels.Count -lt 8 -or $bitmap.GetPixel(0,$bitmap.Height-1).A -ne 0){throw "Notch edge lost transparency"}
  }finally{$bitmap.Dispose()}
  if($AllPages){
-   foreach($step in @("page-1","page-2","page-3","display","home","toast:Kiểm tra Notch")){
+   [FrameProbe]::Wheel($h,-120)
+   Start-Sleep -Milliseconds 320
+   SaveNotchFrame afterwheel
+   if((Get-FileHash "$PSScriptRoot/out/$Label-afterwheel.png").Hash -ne (Get-FileHash "$PSScriptRoot/out/$Label-expanded.png").Hash){
+      # A minute change may have refreshed the clock. Compare with the reverse direction.
+      [FrameProbe]::Wheel($h,120)
+      Start-Sleep -Milliseconds 320
+      SaveNotchFrame reverse
+      if((Get-FileHash "$PSScriptRoot/out/$Label-afterwheel.png").Hash -ne (Get-FileHash "$PSScriptRoot/out/$Label-reverse.png").Hash){throw 'Wheel changed Home content'}
+   }
+   "PASS wheel leaves Home intact"
+   if($LikeInstalled){
+     # Start and reset the timer in this isolated profile directly on Home.
+     $ctx=[FrameProbe]::SetThreadDpiAwarenessContext([IntPtr](-4))
+     try {
+       [FrameProbe]::ClickTest($h,411,267)
+       Start-Sleep -Milliseconds 160
+       $t=(Get-Content "$qa/ManHinhPhu.Native/settings.json" -Raw|ConvertFrom-Json).Timer
+       if($t.EndUtcTicks -le 0){throw 'Pomodoro was not accessible on Home'}
+       $p.StandardInput.WriteLine('open')
+       Start-Sleep -Milliseconds 360
+       [FrameProbe]::ClickTest($h,363,267)
+       Start-Sleep -Milliseconds 150
+       $t=(Get-Content "$qa/ManHinhPhu.Native/settings.json" -Raw|ConvertFrom-Json).Timer
+       if($t.EndUtcTicks -ne 0){throw 'Pomodoro reset failed'}
+       $p.StandardInput.WriteLine('open')
+       "PASS direct Pomodoro controls"
+     }finally{$null=[FrameProbe]::SetThreadDpiAwarenessContext($ctx)}
+   }
+   foreach($step in @("display","home","toast:Kiểm tra Notch")){
     $p.StandardInput.WriteLine($step)
     Start-Sleep -Milliseconds 530
     SaveNotchFrame ($step.Split(":")[0])

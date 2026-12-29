@@ -278,8 +278,9 @@ export component Island inherits Window {
     callback action(string);
 
 
-    in-out property <int> page;
-    in property <[string]> pages;
+    in property <bool> show-music;
+    in property <bool> show-timer;
+    in property <bool> show-ai;
     in property <string> panel-title;
     in property <int> panel-height;
     in property <bool> panel-ready;
@@ -289,19 +290,23 @@ export component Island inherits Window {
     in property <string> remain-text;
     in property <image> cover;
     in property <bool> has-cover;
-    property <string> active:pages.length > 0 ? pages[page] : "home";
     // Keep the outer buttons inside the shell while width and height spring independently.
-    property <float> blend:min(clamp((body-h - 72) / 94,0,1),clamp((body-w - 478) / 12,0,1));
+    property <float> blend:min(clamp((body-h - 36) / max(1,min(130,open-height - 36)),0,1),clamp((body-w - 478) / 12,0,1));
     property <float> compact-opacity:clamp((body-h - 22) / 14,0,1) * clamp((482 - body-w) / 80,0,1);
     property <length> rim:edge ? 0.75px : 0px;
     property <length> rad:min(28px,body-h * 0.46px);
     property <length> shoulder:docked ? min(14px,body-h * 0.35px) : 0px;
     // The command row and header stay in the same place while just the page changes.
     out property <float> panel-top:commands.length > 0 ? 107 : 45;
-    property <bool> home-page:active == "home";
-    out property <float> open-height:in-panel ? max(202,panel-top + panel-height + 28)
+    // Home is a single surface. Disabled sections take no space.
+    property <float> music-y:notice == "" ? 4 : 40;
+    property <float> timer-y:music-y + (show-music ? 134 : 0);
+    property <float> ai-y:timer-y + (show-timer ? 71 : 0);
+    property <float> quick-y:ai-y + (show-ai ? 34 + 25 * max(1,limits.length) : 0);
+    out property <float> home-height:panel-top + quick-y + (quick.length > 0 ? 60 : 0) + 15;
+    out property <float> open-height:in-panel ? max(202,panel-top + panel-height + 19)
         : picking ? max(202,panel-top + 19 + 43 * screens.length)
-        : panel-top + (home-page ? 95 : 157) + (notice == "" ? 0 : 36);
+        : home-height;
     shell := Rectangle {
         x:(parent.width - self.width) / 2;y:0;width:root.body-w * 1px;height:root.body-h * 1px;
         property <color> surface:Skin.light ? #f7f8fa : #040405;
@@ -349,13 +354,13 @@ export component Island inherits Window {
             x:(parent.width - 490px) / 2; y:0; width:490px; height:root.open-height * 1px;
             opacity:root.blend;
             NotchButton {x:15px;y:8px;icon:"home";ink:Skin.fg;flat:true;hint:"Trang chủ";}
-            T {x:48px;y:6px;width:127px;height:33px;text:root.in-panel ? root.panel-title : root.picking ? "Màn hình" : root.active == "music" ? "YouTube" : root.active == "timer" ? "Pomodoro" : root.active == "ai" ? "Hạn mức AI" : "Hoạt động";font-size:16px;font-weight:600;}
+            T {x:48px;y:6px;width:127px;height:33px;text:root.in-panel ? root.panel-title : root.picking ? "Màn hình" : "Trang chủ";font-size:16px;font-weight:600;}
             T {x:159px;y:7px;width:172px;height:31px;horizontal-alignment:center;text:root.header-time;font-size:12px;font-weight:600;}
             if root.pet > 0: Pet {x:373px;y:10px;width:25px;height:23px;kind:root.pet;moving:root.moving;}
             NotchButton {x:409px;y:8px;icon:"settings";ink:Skin.dim;flat:true;hint:"Cài đặt";}
             NotchButton {x:444px;y:8px;icon:"fold";flat:true;ink:Skin.dim;hint:"Thu gọn";}
             for tool[i] in root.commands: Rectangle {
-                x:36px + i * self.width; y:43px; width:418px / max(1,root.commands.length); height:59px;
+                x:23px + i * self.width; y:43px; width:444px / max(1,root.commands.length); height:59px;
                 property <color> tint:tool == "controls" || tool == "gemini" ? Skin.violet : tool == "clipboard" || tool == "drop" ? Skin.mint : tool == "video" ? Skin.red : Skin.blue;
                 property <string> caption:tool == "gemini" ? "Gemini" : tool == "controls" ? "Điều khiển" : tool == "notices" ? "Tin báo" : tool == "clipboard" ? "Clipboard" : tool == "drop" ? "Drop" : tool == "tools" ? "Công cụ" : tool == "display" ? "Màn hình" : "Tìm nhạc";
                 property <bool> selected:tool == "display" ? root.picking : root.in-panel && (self.caption == root.panel-title || (tool == "drop" && root.panel-title == "Notch Drop") || (tool == "notices" && root.panel-title == "Thông báo"));
@@ -379,90 +384,59 @@ export component Island inherits Window {
             }
             if root.in-panel: Rectangle {x:0;y:root.panel-top * 1px;width:490px;height:parent.height - self.y;
                 if !root.panel-ready: T {height:27px;width:100%;font-size:12px;horizontal-alignment:center;color:Skin.dim;text:"Đang mở…";}
-                HorizontalLayout {y:parent.height - 25px;height:22px;alignment:center;
-                    for k[i] in root.pages: Rectangle {width:18px;
-                        Rectangle {width:6px;height:6px;border-radius:3px;background:dot.has-hover ? Skin.fg : Skin.dim.with-alpha(0.55);}
-                        dot := TouchArea {mouse-cursor:pointer;clicked=>{root.action("page-" + i);}}
-                    }
-                }
             }
-            if !root.picking && !root.in-panel: Rectangle {x:0;y:root.panel-top * 1px;width:490px;height:parent.height - self.y;
-                if root.notice != "": B {x:24px;y:0;label:root.notice;cmd:"notice";height:29px;size:12px;ink:Skin.blue;width:442px;}
-                viewport := Rectangle {x:36px;y:root.notice != "" ? 36px : 0px;width:418px;height:root.home-page ? 66px : 128px;clip:true;
-                    for key[idx] in root.pages: Rectangle {
-                        x:(idx - root.page) * 56px; y:0;width:418px;height:128px;
-                        visible:self.opacity > 0;
-                        opacity:idx == root.page ? 1 : 0;
-                        animate x {duration:165ms;easing:cubic-bezier(0.22,0.81,0.28,1);}
-                        animate opacity {duration:105ms;easing:ease-in-out;}
-                        if key == "home": Rectangle {
-                            if root.quick.length == 0: T {x:0;y:0;height:60px;width:100%;text:"Chọn tiện ích ở hàng trên";horizontal-alignment:center;font-size:12px;color:Skin.dim;}
-                            if root.quick.length > 0: Rectangle {x:0;y:0px;height:60px;width:100%;
-                                T {x:3px;y:0;height:21px;text:"Mở nhanh";font-size:11px;color:Skin.dim;}
-                                for s[i] in root.quick: NotchButton {x:i * parent.width / max(1,root.quick.length);width:parent.width / max(1,root.quick.length) - 4px;y:24px;height:33px;
-                                    label:s;cmd:root.quick-actions[i];icon:self.cmd == "quick-chatgpt" ? "gemini" : self.cmd == "quick-browser" ? "browser" : self.cmd == "quick-explorer" ? "explorer" : self.cmd == "quick-code" ? "code" : self.cmd == "quick-settings" ? "settings" : "custom";ink:self.cmd == "quick-chatgpt" ? Skin.mint : Skin.blue;}
-                            }
-                        }
-                        if key == "music": Rectangle {
-                            Rectangle {x:0;y:4px;width:118px;height:118px;border-radius:18px;background:@linear-gradient(145deg,#432837,#1b1829,#13131a);clip:true;
-                                if root.has-cover: Image {source:root.cover;width:100%;height:100%;image-fit:ImageFit.cover;}
-                                if !root.has-cover: NotchIcon {icon:"music";width:46px;height:46px;ink:#ff92a5;}
-                                TouchArea {mouse-cursor:pointer;clicked=>{root.action("video");}}
-                            }
-                            T {x:133px;y:4px;width:244px;height:25px;font-weight:600;font-size:16px;text:root.has-media ? root.video : "Tìm video YouTube";}
-                            T {x:133px;y:29px;width:244px;height:21px;color:Skin.dim;font-size:12px;text:root.has-media ? root.artist : "Chọn bài để phát";}
-                            TouchArea {x:133px;y:0;width:244px;height:50px;mouse-cursor:pointer;clicked=>{root.action("video");}}
-                            NotchButton {x:384px;y:8px;icon:"video";ink:Skin.fg;flat:true;}
-                            Track {x:131px;y:49px;width:285px;value:root.progress;active:root.has-media;command:"seek-percent:";}
-                            T {x:135px;y:64px;height:16px;font-size:10px;color:Skin.dim;text:root.elapsed-text;}
-                            T {x:333px;width:79px;y:64px;height:16px;font-size:10px;horizontal-alignment:right;color:Skin.dim;text:root.remain-text;}
-                            NotchButton {x:134px;y:88px;icon:root.muted ? "mute" : "volume";cmd:"mute";flat:true;available:root.has-media;ink:Skin.fg;}
-                            Track {x:164px;y:93px;width:56px;value:root.muted ? 0 : root.volume;active:root.has-media;command:"volume:";}
-                            NotchButton {x:223px;y:88px;icon:"previous";ink:Skin.fg;flat:true;available:root.has-media;}
-                            NotchButton {x:259px;y:83px;width:39px;height:39px;primary:true;icon:root.playing ? "pause" : "play";cmd:root.has-media ? "toggle" : "video";ink:Skin.base;}
-                            NotchButton {x:305px;y:88px;icon:"next";ink:Skin.fg;flat:true;available:root.has-media;}
-                            NotchButton {x:344px;y:88px;icon:"queue";flat:true;ink:Skin.fg;}
-                            NotchButton {x:382px;y:88px;icon:"stop";flat:true;ink:Skin.red;available:root.has-media;}
-                        }
-                        if key == "timer": Rectangle {
-                            T {x:5px;y:0;height:62px;width:224px;text:root.countdown;font-size:45px;font-weight:600;}
-                            Rectangle {x:6px;y:65px;width:115px;height:25px;background:Skin.key;border-radius:13px;
-                                T {text:root.phase;horizontal-alignment:center;color:Skin.gold;font-size:12px;font-weight:600;}
-                            }
-                            NotchButton {x:256px;y:23px;icon:"reset";ink:Skin.fg;flat:true;}
-                            NotchButton {x:303px;y:12px;width:52px;height:52px;icon:root.play == "Tạm dừng" ? "pause" : "play";cmd:"timer";primary:true;ink:Skin.base;}
-                            NotchButton {x:373px;y:23px;icon:"next";cmd:"skip";flat:true;ink:Skin.fg;}
-                            T {x:236px;y:69px;height:20px;width:163px;horizontal-alignment:right;text:root.play;font-size:12px;color:Skin.dim;}
-                            Bar {x:6px;y:105px;height:6px;width:406px;tint:Skin.gold;percent:root.timer-percent;}
-                        }
-                        if key == "ai": Rectangle {
-                            T {x:168px;y:0;height:22px;width:95px;text:"5 giờ";font-size:11px;color:Skin.dim;}
-                            T {x:282px;y:0;height:22px;width:95px;text:"Tuần";font-size:11px;color:Skin.dim;}
-                            NotchButton {x:388px;y:0;icon:"refresh";flat:true;}
-                            for q[i] in root.limits: Rectangle {x:6px;y:26px + i * 34px;height:32px;width:407px;
-                                Rectangle {x:0;width:7px;height:7px;border-radius:4px;background:q.tint;}
-                                T {x:16px;text:q.name;font-weight:600;font-size:13px;}
-                                for v[j] in [q.five,q.week]: Rectangle {x:162px + j * 114px;width:94px;height:32px;
-                                    T {x:0;y:0;height:19px;font-size:12px;text:v < 0 ? "—" : v + "%";}
-                                    Bar {x:0;y:22px;height:3px;width:90px;tint:q.tint;percent:max(v,0);}
-                                }
-                            }
-                            if root.limits.length == 0: T {font-size:12px;color:Skin.dim;text:"Chưa có dữ liệu hạn mức";}
-                        }
-
+            if !root.picking && !root.in-panel: Rectangle {x:36px;y:root.panel-top * 1px;width:418px;height:parent.height - self.y;
+                if root.notice != "": B {x:0;y:0;label:root.notice;cmd:"notice";height:29px;size:12px;ink:Skin.blue;width:100%;}
+                if root.show-music: Rectangle {x:0;y:root.music-y * 1px;width:100%;height:126px;
+                    Rectangle {x:0;y:4px;width:118px;height:118px;border-radius:18px;background:@linear-gradient(145deg,#432837,#1b1829,#13131a);clip:true;
+                        if root.has-cover: Image {source:root.cover;width:100%;height:100%;image-fit:ImageFit.cover;}
+                        if !root.has-cover: NotchIcon {icon:"music";width:46px;height:46px;ink:#ff92a5;}
+                        TouchArea {mouse-cursor:pointer;clicked=>{root.action("video");}}
                     }
+                    T {x:133px;y:4px;width:244px;height:25px;font-weight:600;font-size:16px;text:root.has-media ? root.video : "Tìm video YouTube";}
+                    T {x:133px;y:29px;width:244px;height:21px;color:Skin.dim;font-size:12px;text:root.has-media ? root.artist : "Chọn bài để phát";}
+                    TouchArea {x:133px;y:0;width:244px;height:50px;mouse-cursor:pointer;clicked=>{root.action("video");}}
+                    NotchButton {x:384px;y:8px;icon:"video";ink:Skin.fg;flat:true;}
+                    Track {x:131px;y:49px;width:285px;value:root.progress;active:root.has-media;command:"seek-percent:";}
+                    T {x:135px;y:64px;height:16px;font-size:10px;color:Skin.dim;text:root.elapsed-text;}
+                    T {x:333px;width:79px;y:64px;height:16px;font-size:10px;horizontal-alignment:right;color:Skin.dim;text:root.remain-text;}
+                    NotchButton {x:134px;y:88px;icon:root.muted ? "mute" : "volume";cmd:"mute";flat:true;available:root.has-media;ink:Skin.fg;}
+                    Track {x:164px;y:93px;width:56px;value:root.muted ? 0 : root.volume;active:root.has-media;command:"volume:";}
+                    NotchButton {x:223px;y:88px;icon:"previous";ink:Skin.fg;flat:true;available:root.has-media;}
+                    NotchButton {x:259px;y:83px;width:39px;height:39px;primary:true;icon:root.playing ? "pause" : "play";cmd:root.has-media ? "toggle" : "video";ink:Skin.base;}
+                    NotchButton {x:305px;y:88px;icon:"next";ink:Skin.fg;flat:true;available:root.has-media;}
+                    NotchButton {x:344px;y:88px;icon:"queue";flat:true;ink:Skin.fg;}
+                    NotchButton {x:382px;y:88px;icon:"stop";flat:true;ink:Skin.red;available:root.has-media;}
                 }
-                if root.pages.length > 1: Rectangle {x:0;y:viewport.y;width:490px;height:viewport.height + 24px;
-                    NotchButton {x:6px;y:viewport.height / 2 - 12px;width:23px;height:23px;icon:"left";cmd:"page-prev";ink:Skin.dim;hint:"Trang trước";}
-                    NotchButton {x:461px;y:viewport.height / 2 - 12px;width:23px;height:23px;icon:"right";cmd:"page-next";ink:Skin.dim;hint:"Trang tiếp theo";}
-                    HorizontalLayout {y:viewport.height + 2px;height:22px;alignment:center;spacing:0px;
-                        for k[i] in root.pages: Rectangle {width:i == root.page ? 24px : 15px;
-                            animate width {duration:180ms;easing:ease-out;}
-                            Rectangle {width:i == root.page ? 18px : 6px;height:6px;border-radius:3px;background:i == root.page ? Skin.fg : Skin.dim.with-alpha(0.5);
-                                animate width,background {duration:170ms;easing:ease-out;}}
-                            TouchArea {mouse-cursor:pointer;clicked=>{root.action("page-" + i);}}
+                if root.show-timer: Rectangle {x:0;y:root.timer-y * 1px;width:100%;height:62px;
+                    NotchIcon {x:1px;y:15px;icon:"clock";ink:Skin.gold;width:20px;height:20px;}
+                    T {x:31px;y:0;height:27px;width:125px;text:"Pomodoro";font-size:14px;font-weight:600;}
+                    T {x:31px;y:23px;height:20px;width:128px;text:root.phase;font-size:11px;color:Skin.dim;}
+                    T {x:145px;y:0;width:117px;height:44px;text:root.countdown;font-size:26px;font-weight:600;horizontal-alignment:center;}
+                    NotchButton {x:293px;y:8px;icon:"reset";ink:Skin.dim;flat:true;hint:"Đặt lại Pomodoro";}
+                    NotchButton {x:337px;y:4px;width:36px;height:36px;icon:root.play == "Tạm dừng" ? "pause" : "play";cmd:"timer";primary:true;ink:Skin.base;hint:root.play;}
+                    NotchButton {x:387px;y:8px;icon:"next";cmd:"skip";flat:true;ink:Skin.dim;hint:"Bỏ qua phiên";}
+                    Bar {x:1px;y:51px;height:4px;width:416px;tint:Skin.gold;percent:root.timer-percent;}
+                }
+                if root.show-ai: Rectangle {x:0;y:root.ai-y * 1px;width:100%;height:(root.quick-y - root.ai-y) * 1px;
+                    T {x:1px;y:0;height:23px;width:145px;text:"Hạn mức AI";font-size:13px;font-weight:600;}
+                    T {x:150px;y:0;height:23px;text:"5 giờ";font-size:11px;color:Skin.dim;}
+                    T {x:285px;y:0;height:23px;text:"Tuần";font-size:11px;color:Skin.dim;}
+                    NotchButton {x:389px;y:-3px;icon:"refresh";flat:true;hint:"Làm mới hạn mức";}
+                    for q[i] in root.limits: Rectangle {x:1px;y:25px + i * 25px;height:25px;width:416px;
+                        Rectangle {x:0;width:7px;height:7px;border-radius:4px;background:q.tint;}
+                        T {x:16px;width:127px;text:q.name;font-size:12px;}
+                        for v[j] in [q.five,q.week]: Rectangle {x:149px + j * 135px;width:128px;height:25px;
+                            Bar {x:0;height:4px;width:78px;tint:q.tint;percent:max(v,0);}
+                            T {x:83px;width:40px;horizontal-alignment:right;font-size:11px;text:v < 0 ? "—" : v + "%";}
                         }
                     }
+                    if root.limits.length == 0: T {x:1px;y:26px;height:24px;font-size:12px;color:Skin.dim;text:"Chưa có dữ liệu hạn mức";}
+                }
+                if root.quick.length > 0: Rectangle {x:0;y:root.quick-y * 1px;height:60px;width:100%;
+                    T {x:2px;y:0;height:20px;text:"Mở nhanh";font-size:11px;color:Skin.dim;}
+                    for s[i] in root.quick: NotchButton {x:i * parent.width / max(1,root.quick.length);width:parent.width / max(1,root.quick.length) - 4px;y:24px;height:33px;
+                        label:s;cmd:root.quick-actions[i];icon:self.cmd == "quick-chatgpt" ? "gemini" : self.cmd == "quick-browser" ? "browser" : self.cmd == "quick-explorer" ? "explorer" : self.cmd == "quick-code" ? "code" : self.cmd == "quick-settings" ? "settings" : "custom";ink:self.cmd == "quick-chatgpt" ? Skin.mint : Skin.blue;}
                 }
             }
             if !root.opened || root.blend < 0.65: TouchArea {}
@@ -492,6 +466,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.3";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.5";color:Skin.dim;font-size:11px;}
     }
 }

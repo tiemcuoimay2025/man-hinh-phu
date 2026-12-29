@@ -29,11 +29,11 @@ try {
        $idx=@("gemini","controls","tools","display","clipboard","video","drop").IndexOf($key)
        if($idx -lt 0){throw "Invalid tab"}
        $y=if($idx -eq 2 -or $idx -eq 4){90}else{62}
-       [FrameProbe]::ClickTest($h,(56+($idx+0.5)*418/7),$y)
+       [FrameProbe]::ClickTest($h,(43+($idx+0.5)*444/7),$y)
        Start-Sleep -Milliseconds 55
        SendStep open 60
     }elseif($Clicks -and $key -eq "controls"){
-       [FrameProbe]::ClickTest($h,(56+1.5*418/7),62)
+       [FrameProbe]::ClickTest($h,(43+1.5*444/7),62)
        Start-Sleep -Milliseconds 55
        SendStep open 60
     }else{SendStep $key}
@@ -58,7 +58,7 @@ try {
    if([FrameProbe]::Panel($h).ToInt64()){throw "Content stayed on Home after $key"}
  }
  if($Direct){
-    foreach($section in @('page-1','page-2','page-3','display','home')){
+    foreach($section in @('home','display','home')){
        SendStep $section 300;CheckShell
        if([FrameProbe]::Panel($h).ToInt64()){throw "Previous panel visible on $section"}
        CheckPanel "controls"
@@ -66,8 +66,8 @@ try {
     SendStep home 320; CheckShell
  }
  SendStep tools 5;SendStep home 5;SendStep controls 5;SendStep home 15
- SendStep page-next 310;CheckShell
- SendStep page-prev 310;CheckShell
+ [FrameProbe]::Wheel($h,-120);Start-Sleep -Milliseconds 200;CheckShell
+ [FrameProbe]::Wheel($h,120);Start-Sleep -Milliseconds 200;CheckShell
  SendStep display 310;CheckShell
  SendStep display 310;CheckShell
  SendStep fold 800;CheckShell

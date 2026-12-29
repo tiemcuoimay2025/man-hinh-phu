@@ -359,14 +359,6 @@ unsafe extern "system" fn handler(
             }
             WM_DISPLAYCHANGE if id == 1 => post("displays"),
             WM_DPICHANGED if id == 2 => post("notch-dpi"),
-            WM_MOUSEWHEEL if id == 2 => {
-                post(if ((w >> 16) as i16) > 0 {
-                    "page-prev"
-                } else {
-                    "page-next"
-                });
-                return 0;
-            }
             WM_HOTKEY => {
                 post(if w == 1 { "video" } else { "voice" });
                 return 0;

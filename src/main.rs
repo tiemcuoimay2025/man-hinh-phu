@@ -282,18 +282,9 @@ impl App {
         i.set_accent(color(colors[1]));
         i.set_end_color(color(colors[2]));
         i.global::<Skin>().set_light(dark);
-        let mut pages = vec!["home"];
-        if on(c, "NotchMusic") && on(c, "YouTube") {
-            pages.push("music")
-        }
-        if on(c, "NotchTimer") {
-            pages.push("timer")
-        }
-        if on(c, "NotchAi") {
-            pages.push("ai")
-        }
-        i.set_page(0);
-        i.set_pages(strings(pages));
+        i.set_show_music(on(c, "NotchMusic") && on(c, "YouTube"));
+        i.set_show_timer(on(c, "NotchTimer"));
+        i.set_show_ai(on(c, "NotchAi"));
         let mut actions = vec![];
         for (enabled, key) in [
             (on(c, "Gemini"), "gemini"),
@@ -342,12 +333,14 @@ impl App {
         self.visible = flag(c, "DashboardEnabled", true);
         win::visible(b.window(), self.visible);
         win::visible(i.window(), flag(c, "NotchEnabled", true));
-        self.notices =
-            if flag(c, "NotchEnabled", true) && flag(c, "NotchWindowsNotifications", false) {
-                notices::listen()
-            } else {
-                None
-            };
+        self.notices = if !self.off
+            && flag(c, "NotchEnabled", true)
+            && flag(c, "NotchWindowsNotifications", false)
+        {
+            notices::listen()
+        } else {
+            None
+        };
         if !on(c, "YouTube") {
             self.stop()
         }
@@ -405,7 +398,8 @@ impl App {
         let px = |n: i32| (n as f32 * dpi).round() as i32;
         // An invisible margin is click-through. Grow for tall tools, retaining that
         // space during the return spring so the lower corners are never clipped.
-        let base = 246.max(74 + 43 * self.screens.len() as i32);
+        let base =
+            (i.get_home_height().ceil() as i32 + 10).max(74 + 43 * self.screens.len() as i32);
         let needed = px(base.max(h + 6));
         let canvas = (
             px(530),
@@ -808,7 +802,7 @@ impl App {
                     let data = model(items);
                     a.b.set_quotas(data.clone());
                     a.i.set_limits(data);
-                    if a.i.get_opened() && old != a.i.get_open_height() {
+                    if old != a.i.get_open_height() {
                         a.resize(true);
                     }
                 })
@@ -1034,24 +1028,11 @@ impl App {
             }
             "notch-dpi" => self.resize(false),
             "warm-tools" => self.warm_panel(),
-            s if s.starts_with("page-") && self.i.get_opened() && !self.i.get_picking() => {
-                self.hide_panel();
-                let n = self.i.get_pages().row_count().max(1) as i32;
-                let old = self.i.get_page();
-                let p = match s {
-                    "page-next" => (old + 1) % n,
-                    "page-prev" => (old + n - 1) % n,
-                    _ => s[5..].parse::<i32>().unwrap_or(old).clamp(0, n - 1),
-                };
-                self.i.set_page(p);
-                self.resize(true);
-            }
             "open" | "home" => {
                 self.leave.stop();
                 if cmd == "home" {
                     self.hide_panel();
                     self.i.set_picking(false);
-                    self.i.set_page(0);
                     self.resize(true);
                 }
                 if !self.i.get_opened() {
