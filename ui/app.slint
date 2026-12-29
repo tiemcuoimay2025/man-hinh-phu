@@ -498,7 +498,7 @@ export component Preferences inherits Window {
         T {x:68px;y:14px;height:41px;text:"Cài đặt";font-size:22px;font-weight:600;}
         T {x:23px;y:61px;height:22px;font-size:12px;text:"Thay đổi được lưu riêng cho bản Native. Bản cũ vẫn giữ nguyên thiết lập.";color:Skin.dim;}
         B {x:638px;y:18px;width:34px;height:32px;label:"×";size:20px;cmd:"prefs-close";}
-        for label[i] in ["Dashboard","Notch","Giao diện sáng","Dính mép trên","Notch tối giản","Viền phát sáng","Tự tránh cửa sổ","Thú cưng chuyển động","Thông báo Windows","Đọc hạn mức CLI thủ công"]:Rectangle{
+        for label[i] in ["Dashboard","Notch","Giao diện sáng","Dính mép trên","Notch tối giản","Viền phát sáng","Tự né tab và nút","Thú cưng chuyển động","Thông báo Windows","Đọc hạn mức CLI thủ công"]:Rectangle{
             x:22px + mod(i,2) * 331px;y:98px + floor(i / 2) * 55px;width:319px;height:47px;border-radius:13px;background:Skin.bed;border-width:1px;border-color:tap.has-hover ? Skin.blue : Skin.edge;
             T {x:14px;text:label;font-size:13px;}
             Rectangle {x:264px;width:40px;height:23px;border-radius:12px;background:root.toggles[i] ? Skin.mint : Skin.edge;
@@ -510,6 +510,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.9";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.10";color:Skin.dim;font-size:11px;}
     }
 }

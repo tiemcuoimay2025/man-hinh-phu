@@ -135,32 +135,19 @@ pub fn inside(w: &slint::Window) -> bool {
             && WindowFromPoint(p) == hwnd(w)
     }
 }
-pub fn overlap(s: &Screen) -> bool {
+pub fn pass_through(window: &slint::Window, on: bool) {
     unsafe {
-        let h = GetForegroundWindow();
-        if h.is_null() || IsIconic(h) != 0 {
-            return false;
+        let h = hwnd(window);
+        let old = GetWindowLongW(h, GWL_EXSTYLE) as u32;
+        let next = if on {
+            old | WS_EX_TRANSPARENT
+        } else {
+            old & !WS_EX_TRANSPARENT
+        };
+        if old != next {
+            HOVER.set(false);
+            SetWindowLongPtrW(h, GWL_EXSTYLE, next as isize);
         }
-        let mut pid = 0;
-        GetWindowThreadProcessId(h, &mut pid);
-        if pid == std::process::id() {
-            return false;
-        }
-        let mut r = RECT::default();
-        GetWindowRect(h, &mut r);
-        let mut class = [0u16; 128];
-        let len = GetClassNameW(h, class.as_mut_ptr(), 128);
-        let name = String::from_utf16_lossy(&class[..len as usize]);
-        if matches!(
-            name.as_str(),
-            "Progman" | "WorkerW" | "Shell_TrayWnd" | "Shell_SecondaryTrayWnd"
-        ) {
-            return false;
-        }
-        r.left < s.x + s.w / 2 + 118
-            && r.right > s.x + s.w / 2 - 118
-            && r.top < s.y + 40
-            && r.bottom > s.y + 5
     }
 }
 const TRAY: u32 = WM_APP + 35;
@@ -371,6 +358,9 @@ unsafe extern "system" fn handler(
                 _ => {}
             },
             WM_MOUSEMOVE if id == 2 => {
+                if GetWindowLongW(h, GWL_EXSTYLE) as u32 & WS_EX_TRANSPARENT != 0 {
+                    return DefSubclassProc(h, msg, w, l);
+                }
                 if HOVER.replace(true) {
                     return DefSubclassProc(h, msg, w, l);
                 }

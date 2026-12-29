@@ -1,4 +1,5 @@
 #![windows_subsystem = "windows"]
+mod avoid;
 mod data;
 mod notices;
 mod panels;
@@ -244,6 +245,8 @@ struct App {
     ai_busy: bool,
     alert: Instant,
     avoid: bool,
+    avoid_near: bool,
+    guard: Option<avoid::Watch>,
     notices: Option<notices::Listener>,
     telegram: telegram::History,
     sender: Option<String>,
@@ -402,23 +405,26 @@ impl App {
         self.i.set_body_h(self.spring[1].position.max(3.));
     }
     fn resize(&mut self, animate: bool) {
+        self.sync_avoid();
         let i = &self.i;
         let open = i.get_opened();
+        let yielding = self.avoid && !open && (i.get_notice().is_empty() || self.avoid_near);
+        win::pass_through(i.window(), yielding);
         let pet = if i.get_pet() > 0 { 34 } else { 0 };
         let (w, h) = if open {
             (490, i.get_open_height().ceil() as i32)
+        } else if yielding {
+            (94, 3)
         } else if self.sender.is_some() {
             (402, 80)
         } else if !i.get_notice().is_empty() {
             (278 + pet, 54)
-        } else if self.avoid {
-            (94, 3)
         } else if flag(&self.c, "NotchSlim", false) && !i.get_timing() {
             (164, if i.get_attached() { 6 } else { 8 })
         } else {
             (206 + pet, 36)
         };
-        let dock = i.get_attached() || (self.avoid && !open && i.get_notice().is_empty());
+        let dock = i.get_attached() || yielding;
         let dpi = i.window().scale_factor();
         let px = |n: i32| (n as f32 * dpi).round() as i32;
         // An invisible margin is click-through. Grow for tall tools, retaining that
@@ -805,13 +811,6 @@ impl App {
             self.next_alert();
         }
         self.pet_tick();
-        if notch && !self.i.get_opened() {
-            let avoid = flag(&self.c, "NotchAvoidBrowserTabs", true) && win::overlap(self.screen());
-            if avoid != self.avoid {
-                self.avoid = avoid;
-                self.resize(true)
-            }
-        }
         let c = &self.c;
         if n % (if board { 2 } else { 5 }) == 0
             && ((board && on(c, "Computer"))
@@ -1162,9 +1161,38 @@ impl App {
             }
             "notch-dpi" => self.resize(false),
             "warm-tools" => self.warm_panel(),
+            "hover"
+                if self.avoid
+                    && !self.i.get_opened()
+                    && (self.avoid_near || self.i.get_notice().is_empty()) => {}
+            "edge-open" => {
+                self.action("open");
+                // A stationary pointer might not send WM_MOUSEMOVE on reveal.
+                self.leave
+                    .start(TimerMode::SingleShot, Duration::from_millis(600), || {
+                        with(|a| {
+                            if a.i.get_opened()
+                                && !win::inside(a.i.window())
+                                && a.i.get_panel_title().is_empty()
+                            {
+                                a.action("fold");
+                            }
+                        })
+                    });
+            }
             "hover" if self.sender.is_some() => {
                 self.leave.stop();
                 self.held = true;
+            }
+            "hover"
+                if self.guard.is_some()
+                    && !self.i.get_opened()
+                    && self.i.get_notice().is_empty() =>
+            {
+                self.leave.stop();
+                if let Some(g) = &self.guard {
+                    g.check_hover();
+                }
             }
             "alert-dismiss" => self.dismiss_notice(),
             "alert-open" | "alert-reply" => {
@@ -1265,7 +1293,6 @@ impl App {
                     update(&mut self.c, "NotchDisplay", json!(name));
                     self.i.set_picking(false);
                     self.i.set_opened(false);
-                    self.avoid = false;
                     self.resize(false);
                 }
             }
@@ -1512,6 +1539,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         ai_busy: false,
         alert: Instant::now(),
         avoid: false,
+        avoid_near: false,
+        guard: None,
         notices: None,
         telegram: Default::default(),
         sender: None,
