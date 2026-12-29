@@ -6,6 +6,8 @@ $null=New-Item -ItemType Directory -Force "$qa/ManHinhPhu.Native"
 $settings=@{NotchAttached=!$Float;NotchSlim=[bool]$Slim;UseLightTheme=[bool]$Light;NotchAvoidBrowserTabs=$false;NotchWindowsNotifications=$false;ManualAiRefresh=$true;DashboardEnabled=$false;DisabledFeatures=@('Weather','Vps','VpsAlert','MusicShortcut','Voice');NotchPet=1}
 if($LikeInstalled){$settings.QuickLaunchHidden=@("code","settings");$settings.DisabledFeatures+=@("NotchAi");$settings.NotchWindowsNotifications=$true}
 $settings.NotchEdgeLight=!$NoEdge
+# Keep wheel and geometry snapshot comparisons independent of pet gestures.
+$settings.PetMotion=$false
 $settings|ConvertTo-Json|Set-Content "$qa/ManHinhPhu.Native/settings.json" -Encoding utf8
 $psi=[Diagnostics.ProcessStartInfo]::new("$bundle/Man-hinh-phu-Native.exe",'--qa')
 $psi.UseShellExecute=$false;$psi.RedirectStandardInput=$true;$psi.RedirectStandardError=$true;$psi.CreateNoWindow=$true

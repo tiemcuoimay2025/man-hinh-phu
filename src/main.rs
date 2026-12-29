@@ -2,6 +2,7 @@
 mod data;
 mod notices;
 mod panels;
+mod pet;
 mod win;
 use chrono::{Datelike, Local, Timelike, Utc};
 use serde_json::{Value, json};
@@ -216,6 +217,7 @@ struct App {
     visible: bool,
     off: bool,
     tick: Timer,
+    pet_timer: Timer,
     motion: Timer,
     precision: Option<win::MotionClock>,
     leave: Timer,
@@ -239,6 +241,7 @@ struct App {
 }
 impl App {
     fn apply(&mut self) {
+        self.rest_pet();
         let b = &self.b;
         let i = &self.i;
         let c = &self.c;
@@ -272,7 +275,11 @@ impl App {
         );
         i.set_attached(flag(c, "NotchAttached", false));
         i.set_edge(flag(c, "NotchEdgeLight", true));
-        i.set_pet(num(c, "NotchPet", 1).clamp(0, 3) as i32);
+        let pet = num(c, "NotchPet", 1).clamp(0, 3) as i32;
+        if i.get_pet() != pet {
+            i.set_pet(pet);
+            i.set_pet_strip(pet::sprites(pet));
+        }
         let colors = [
             [0x49dcf2, 0x8b74fc, 0xf66cb7],
             [0xffc26b, 0xf57379, 0xea5db3],
@@ -458,6 +465,9 @@ impl App {
     fn publish(&mut self, s: &str) {
         if !flag(&self.c, "NotchEnabled", true) {
             return;
+        }
+        if !self.i.get_opened() {
+            self.rest_pet();
         }
         self.i.set_notice(s.into());
         self.resize(true);
@@ -665,12 +675,7 @@ impl App {
                 data::vps(self.b.as_weak(), txt(c, "VpsUrl").to_owned())
             }
         }
-        if notch && n % 87 == 37 && flag(c, "PetMotion", true) {
-            self.i.set_moving(true);
-            Timer::single_shot(Duration::from_millis(370), || {
-                with(|a| a.i.set_moving(false))
-            })
-        }
+        self.pet_tick();
         if notch && !self.i.get_opened() {
             let avoid = flag(c, "NotchAvoidBrowserTabs", true) && win::overlap(self.screen());
             if avoid != self.avoid {
@@ -1037,6 +1042,7 @@ impl App {
                 }
                 if !self.i.get_opened() {
                     self.i.set_opened(true);
+                    self.play_pet(pet::Motion::Hop);
                     self.resize(true)
                 }
             }
@@ -1052,6 +1058,7 @@ impl App {
             "fold" => {
                 self.hide_panel();
                 self.leave.stop();
+                self.rest_pet();
                 self.i.set_picking(false);
                 self.i.set_opened(false);
                 self.resize(true)
@@ -1125,6 +1132,7 @@ impl App {
             "timer" | "reset" | "skip" => self.timer_action(cmd),
             "refresh" => self.refresh_ai(true),
             "feed" => {
+                let mut reaction = pet::Motion::Hop;
                 if flag(&self.c, "PetMeals", true) {
                     let now = Local::now();
                     let slot = match now.hour() {
@@ -1142,12 +1150,14 @@ impl App {
                         * 10000000
                         + 621355968000000000;
                     if slot > 0 && meal > num(&self.c, "LastPetMeal", 0) {
+                        reaction = pet::Motion::Eat;
                         update(&mut self.c, "LastPetMeal", json!(meal));
                         self.publish("Cảm ơn anh, ngon quá!")
                     } else {
                         self.publish("Bé vẫn còn no")
                     }
                 }
+                self.play_pet(reaction);
             }
             "stop" => self.stop(),
             "notice" => self.dialog("notices"),
@@ -1320,6 +1330,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         visible: true,
         off,
         tick: Timer::default(),
+        pet_timer: Timer::default(),
         motion: Timer::default(),
         precision: None,
         leave: Timer::default(),

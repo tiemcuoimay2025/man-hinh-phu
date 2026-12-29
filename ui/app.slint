@@ -237,13 +237,16 @@ component NotchButton inherits Rectangle {
     pad := TouchArea {enabled:root.available;mouse-cursor:pointer;clicked=>{Skin.action(root.cmd);}}
 }
 component Pet inherits Rectangle {
-    in property <int> kind;
-    in property <bool> moving;
+    in property <image> strip;
+    in property <int> frame;
+    in property <float> travel;
+    in property <float> lift;
     Image { width:100%;height:100%;
-        source: root.kind == 1 ? @image-url("pet0.svg") : root.kind == 2 ? @image-url("pet1.svg") : @image-url("pet2.svg");
+        source:root.strip; source-clip-x:root.frame * 18; source-clip-y:0;
+        source-clip-width:18; source-clip-height:16;
         image-rendering:pixelated;
-        x:root.moving ? -8px : 0px; y:root.moving ? -5px : 0px;
-        animate x,y {duration:315ms;easing:cubic-bezier(0.2,0.8,0.2,1.4);}
+        x:-root.travel * 1px; y:-root.lift * 1px;
+        animate x,y {duration:80ms;easing:linear;}
     }
     TouchArea {mouse-cursor:pointer;clicked=>{Skin.action("feed");}}
 }
@@ -265,7 +268,11 @@ export component Island inherits Window {
     preferred-width:240px;preferred-height:36px;default-font-family:"Be Vietnam Pro";
     in-out property <bool> opened; in property <bool> docked; in property <bool> attached;
     in property <float> body-w:240; in property <float> body-h:36;
-    in property <int> pet;in property <bool> moving;in property <color> accent:#8b74fc;
+    in property <int> pet;in property <color> accent:#8b74fc;
+    in property <image> pet-strip;
+    in property <int> pet-frame;
+    in property <float> pet-travel;
+    in property <float> pet-lift;
     in property <color> start-color;in property <color> end-color;
     in property <bool> edge;in property <string> time;in property <string> today; in-out property <string> notice;
     in property <string> countdown; in property <string> phase; in property <string> play;
@@ -346,9 +353,10 @@ export component Island inherits Window {
             opacity:root.compact-opacity;
             NotchIcon {x:15px;icon:root.notice != "" ? "notices" : "clock";ink:Skin.gold;}
             T {x:40px;width:root.notice != "" ? parent.width - 87px : 98px;text:root.notice != "" ? root.notice : root.timing ? "Pomodoro" : root.time;font-size:root.notice == "" && !root.timing ? 15px : 12px;font-weight:600;}
-            if root.notice == "": T {x:parent.width - self.width - (root.pet > 0 ? 45px : 13px);width:94px;text:root.timing ? root.countdown : root.today;color:root.timing ? Skin.gold : Skin.dim;font-size:12px;font-weight:600;horizontal-alignment:right;}
+            if root.notice == "": T {x:parent.width - self.width - (root.pet > 0 ? 45px : 13px);width:94px;text:root.timing ? root.countdown : root.today;color:root.timing ? Skin.gold : Skin.dim;font-size:12px;font-weight:600;horizontal-alignment:right;
+                opacity:root.pet-travel > 0 ? 0 : 1; animate opacity {duration:100ms;}}
             TouchArea {enabled:!root.opened;mouse-cursor:pointer;clicked=>{root.action(root.notice == "" ? "open" : "notice");}}
-            if root.pet > 0: Pet {x:parent.width - 39px;width:27px;height:25px;kind:root.pet;moving:root.moving;}
+            if root.pet > 0: Pet {x:parent.width - 39px;width:27px;height:25px;strip:root.pet-strip;frame:root.pet-frame;travel:root.pet-travel;lift:root.pet-lift;}
         }
         if root.blend > 0: Rectangle {
             x:(parent.width - 490px) / 2; y:0; width:490px; height:root.open-height * 1px;
@@ -356,7 +364,7 @@ export component Island inherits Window {
             NotchButton {x:15px;y:8px;icon:"home";ink:Skin.fg;flat:true;hint:"Trang chủ";}
             T {x:48px;y:6px;width:127px;height:33px;text:root.in-panel ? root.panel-title : root.picking ? "Màn hình" : "Trang chủ";font-size:16px;font-weight:600;}
             T {x:159px;y:7px;width:172px;height:31px;horizontal-alignment:center;text:root.header-time;font-size:12px;font-weight:600;}
-            if root.pet > 0: Pet {x:373px;y:10px;width:25px;height:23px;kind:root.pet;moving:root.moving;}
+            if root.pet > 0: Pet {x:373px;y:10px;width:25px;height:23px;strip:root.pet-strip;frame:root.pet-frame;lift:root.pet-lift;}
             NotchButton {x:409px;y:8px;icon:"settings";ink:Skin.dim;flat:true;hint:"Cài đặt";}
             NotchButton {x:444px;y:8px;icon:"fold";flat:true;ink:Skin.dim;hint:"Thu gọn";}
             for tool[i] in root.commands: Rectangle {
@@ -466,6 +474,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.5";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.6";color:Skin.dim;font-size:11px;}
     }
 }

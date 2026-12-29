@@ -1,6 +1,6 @@
 # Màn hình phụ · Native
 
-Phiên bản 1.1.5 cho Windows x64 · Minh Tâm Đoàn.
+Phiên bản 1.1.6 cho Windows x64 · Minh Tâm Đoàn.
 
 ## Cài đặt và sử dụng
 
@@ -11,6 +11,8 @@ Phiên bản 1.1.5 cho Windows x64 · Minh Tâm Đoàn.
 5. **Ctrl + Alt + N** mở thư viện YouTube. Chọn video, bấm **Ẩn** để tiếp tục nghe nền. Bấm dấu **×** trên bộ phát, **■** ở Notch hoặc **Dừng và đóng YouTube** trong menu khay để kết thúc hẳn. Đóng riêng hộp tìm kiếm khi đang phát sẽ giữ bài đang nghe.
 6. **Ctrl + Alt + G** mở chế độ nói. Giữ phím đến khi thấy báo thu âm rồi thả để gửi. Gemini cần API key của bạn. Có thể gõ, dán văn bản hoặc chọn vùng dịch trong bảng Gemini.
 7. Gạt **Đọc hạn mức CLI thủ công** sang bật nếu chỉ muốn gọi Claude Code và Antigravity khi bấm **Làm mới**. Codex đọc nhật ký cục bộ. Dấu gạch ngang là dữ liệu chưa có.
+
+8. Bật **Thú cưng chuyển động** để thú cưng chớp mắt và chạy nhảy. Mở Notch rồi bấm vào thú cưng để cho ăn. Khi thú cưng chạy ngang, ngày tháng tạm ẩn và tự hiện lại sau khoảng hai giây.
 
 ## Hồ sơ và quay lại bản cũ
 
