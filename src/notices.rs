@@ -1,6 +1,10 @@
 use std::{
     collections::{HashSet, VecDeque},
-    sync::{Arc, mpsc},
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
     time::Duration,
 };
 use windows::{
@@ -20,14 +24,21 @@ pub struct Alert {
     pub title: String,
     pub body: String,
     pub icon: Vec<u8>,
+    pub private_popup: bool,
 }
 pub struct Listener {
     _stop: mpsc::Sender<()>,
-    generation: Arc<()>,
+    generation: Arc<AtomicBool>,
+    _popup_watch: Option<super::telegram::Watch>,
+}
+impl Listener {
+    pub fn allowed(&self) -> bool {
+        self.generation.load(Ordering::Relaxed)
+    }
 }
 pub fn listen() -> Option<Listener> {
     let (tx, rx) = mpsc::channel();
-    let generation = Arc::new(());
+    let generation = Arc::new(AtomicBool::new(false));
     let ticket = generation.clone();
     std::thread::Builder::new()
         .name("Windows notices".into())
@@ -41,6 +52,7 @@ pub fn listen() -> Option<Listener> {
     Some(Listener {
         _stop: tx,
         generation,
+        _popup_watch: super::telegram::watch(),
     })
 }
 fn clean(s: &str) -> String {
@@ -83,6 +95,7 @@ fn content(n: &UserNotification) -> windows::core::Result<Alert> {
         title: lines.next().unwrap_or_else(|| "Thông báo mới".into()),
         body: lines.take(4).collect::<Vec<_>>().join(" · "),
         icon: vec![],
+        private_popup: false,
     })
 }
 fn now() -> i64 {
@@ -91,7 +104,7 @@ fn now() -> i64 {
 fn fresh(key: (u32, i64), since: i64, previous: &HashSet<(u32, i64)>) -> bool {
     key.1 >= since && !previous.contains(&key)
 }
-fn watch(stop: mpsc::Receiver<()>, ticket: Arc<()>) {
+fn watch(stop: mpsc::Receiver<()>, ticket: Arc<AtomicBool>) {
     let mut icons: VecDeque<(String, Vec<u8>)> = VecDeque::new();
     let mut seen = HashSet::new();
     let mut since = now();
@@ -103,6 +116,7 @@ fn watch(stop: mpsc::Receiver<()>, ticket: Arc<()>) {
                 Err(windows::core::Error::empty())
             }
         }) else {
+            ticket.store(false, Ordering::Relaxed);
             if stop.recv_timeout(Duration::from_secs(5)) != Err(mpsc::RecvTimeoutError::Timeout) {
                 return;
             }
@@ -119,12 +133,16 @@ fn watch(stop: mpsc::Receiver<()>, ticket: Arc<()>) {
             .ok();
         let mut done = false;
         loop {
+            if l.GetAccessStatus().ok() != Some(Access::Allowed) {
+                break;
+            }
             let Ok(list) = l
                 .GetNotificationsAsync(NotificationKinds::Toast)
                 .and_then(|op| op.join())
             else {
                 break;
             };
+            ticket.store(true, Ordering::Relaxed);
             let mut next = HashSet::new();
             let mut incoming = Vec::new();
             let cutoff = since.max(now() - 100_000_000);
@@ -182,6 +200,7 @@ fn watch(stop: mpsc::Receiver<()>, ticket: Arc<()>) {
                 break;
             }
         }
+        ticket.store(false, Ordering::Relaxed);
         if let Some(token) = token {
             let _ = l.RemoveNotificationChanged(token);
         }

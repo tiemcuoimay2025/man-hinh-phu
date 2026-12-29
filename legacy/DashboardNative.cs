@@ -147,6 +147,7 @@ namespace SecondScreen
             windowsNotices=new WindowsNotices(island.AddWindowsNotice,island.SetWindowsNoticeStatus,
                 ()=>settings.NotchNotificationsClearedUtcTicks);
             island.WindowsHistoryCleared+=()=>{
+                NativeHost.Send("history-cleared");
                 settings.NotchNotificationsClearedUtcTicks=DateTime.UtcNow.Ticks;
                 if(!NativeHost.Test)SaveSettings();
             };
@@ -260,6 +261,14 @@ namespace SecondScreen
             }
             if(id!=serial||active=="")return;
             switch(fields[1]){
+                case "telegram":
+                    long stamp;
+                    if(active=="notices" && fields.Length==3 && long.TryParse(fields[2],out stamp)
+                       && stamp>0 && stamp<=DateTime.MaxValue.Ticks){
+                        if(NativeHost.Test)island.SetWindowsNoticesEnabled(true);
+                        island.AddTelegramPopup(stamp);
+                    }
+                    break;
                 case "place":Place();Measure();break;
                 case "show":
                     int available;

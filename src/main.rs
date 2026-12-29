@@ -3,6 +3,7 @@ mod data;
 mod notices;
 mod panels;
 mod pet;
+mod telegram;
 mod win;
 use chrono::{Datelike, Local, Timelike, Utc};
 use serde_json::{Value, json};
@@ -244,6 +245,7 @@ struct App {
     alert: Instant,
     avoid: bool,
     notices: Option<notices::Listener>,
+    telegram: telegram::History,
     sender: Option<String>,
     pending: std::collections::VecDeque<(Instant, notices::Alert)>,
     held: bool,
@@ -356,6 +358,7 @@ impl App {
             }
         } else {
             self.notices = None;
+            self.telegram = Default::default();
             self.pending.clear();
             if self.sender.is_some() {
                 self.reset_notice();
@@ -510,6 +513,24 @@ impl App {
         }
     }
     fn receive_alert(&mut self, alert: notices::Alert) {
+        if !alert.private_popup
+            && (alert.id.eq_ignore_ascii_case(telegram::ID)
+                || alert.app.eq_ignore_ascii_case("Telegram"))
+        {
+            self.telegram.native = Some(Instant::now());
+            if self
+                .telegram
+                .entries
+                .back()
+                .is_some_and(|t| (ticks() - t).abs() < 20_000_000)
+            {
+                self.telegram.entries.pop_back();
+                self.pending.retain(|(_, a)| !a.private_popup);
+                if self.sender.as_deref() == Some(telegram::ID) && !self.i.get_alert_chat() {
+                    self.reset_notice();
+                }
+            }
+        }
         if self.i.get_panel_title() == "Thông báo" {
             return;
         }
@@ -535,23 +556,24 @@ impl App {
             }
             let source = format!("{} {}", a.app, a.id).to_lowercase();
             self.i.set_alert_chat(
-                [
-                    "zalo",
-                    "messenger",
-                    "telegram",
-                    "whatsapp",
-                    "teams",
-                    "slack",
-                    "discord",
-                    "viber",
-                    "signal",
-                    "skype",
-                    "wechat",
-                    "outlook",
-                    "gmail",
-                ]
-                .iter()
-                .any(|k| source.contains(k)),
+                !a.private_popup
+                    && [
+                        "zalo",
+                        "messenger",
+                        "telegram",
+                        "whatsapp",
+                        "teams",
+                        "slack",
+                        "discord",
+                        "viber",
+                        "signal",
+                        "skype",
+                        "wechat",
+                        "outlook",
+                        "gmail",
+                    ]
+                    .iter()
+                    .any(|k| source.contains(k)),
             );
             self.sender = Some(a.id);
             self.i.set_notice(a.title.into());
@@ -1364,7 +1386,9 @@ impl App {
                 title: "Nhóm thiết kế".into(),
                 body: "Đã cập nhật lịch họp chiều nay.".into(),
                 icon: win::sender_icon("com.vng.zalo"),
+                private_popup: false,
             }),
+            "qa-telegram" if self.off => self.on_telegram_popup(1),
             s if s.starts_with("toast:") => self.publish(&s[6..]),
             "snapshot" if self.off => {
                 snapshot(self.b.window(), "board");
@@ -1489,6 +1513,7 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         alert: Instant::now(),
         avoid: false,
         notices: None,
+        telegram: Default::default(),
         sender: None,
         pending: Default::default(),
         held: false,

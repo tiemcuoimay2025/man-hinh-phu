@@ -594,11 +594,29 @@ namespace SecondScreen
             if (WindowsHistoryCleared != null) WindowsHistoryCleared();
         }
 
+        internal void AddTelegramPopup(long stamp)
+        {
+            if (!windowsEnabled || disposed || windowsStatus.Length != 0) return;
+            if (windowsHistory.Any(n => n.PrivatePopup ? n.Time.UtcTicks == stamp :
+                (n.AppId == "Telegram.TelegramDesktop" || n.App == "Telegram") &&
+                Math.Abs(n.Time.UtcTicks - stamp) < TimeSpan.TicksPerSecond * 2)) return;
+            AddWindowsNotice(new WindowsNotice {
+                Id = 0xf0000000u | (uint)((stamp / TimeSpan.TicksPerMillisecond) & 0x0fffffff),
+                Time = new DateTimeOffset(stamp, TimeSpan.Zero), App = "Telegram",
+                AppId = "Telegram.TelegramDesktop", Title = "Có thông báo mới",
+                Body = "Bấm để mở Telegram", PrivatePopup = true
+            }, false);
+        }
+
         public void AddWindowsNotice(WindowsNotice item, bool showToast)
         {
             if (!windowsEnabled || disposed) return;
-            windowsHistory.RemoveAll(entry => entry.Id == item.Id);
-            windowsHistory.Insert(0, item);
+            windowsHistory.RemoveAll(entry => entry.PrivatePopup == item.PrivatePopup && entry.Id == item.Id);
+            if (!item.PrivatePopup && (item.AppId == "Telegram.TelegramDesktop" || item.App == "Telegram"))
+                windowsHistory.RemoveAll(entry => entry.PrivatePopup &&
+                    Math.Abs(entry.Time.UtcTicks - item.Time.UtcTicks) < TimeSpan.TicksPerSecond * 2);
+            int index = windowsHistory.FindIndex(entry => entry.Time <= item.Time);
+            windowsHistory.Insert(index < 0 ? windowsHistory.Count : index, item);
             if (windowsHistory.Count > 8) windowsHistory.RemoveAt(8);
             if (showToast && (!opened || !ShowingWindowsHistory))
             {
@@ -958,7 +976,7 @@ namespace SecondScreen
                 card.Content = Ui.Vertical(Ui.Row(header, Ui.Horizontal(time, Ui.Space(8), arrow)), Ui.Space(0, 2), title, body);
                 AutomationProperties.SetName(card, action + " · " + item.Title);
                 card.Margin = new Thickness(0, 0, 4, 5);
-                if (NoticeActions.IsMessaging(item))
+                if (!item.PrivatePopup && NoticeActions.IsMessaging(item))
                 {
                     var reply = Ui.Button("Trả lời ↗", () => OpenNotification(null), Ui.Blue,
                         "Mở Trung tâm thông báo Windows. Chọn thông báo gốc để trả lời nếu có ô nhập.");

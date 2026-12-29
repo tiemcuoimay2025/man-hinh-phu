@@ -68,6 +68,40 @@ try {
     SendStep alert-dismiss
     CheckCard 36
     'PASS bounded queue and dismiss'
+    SendStep qa-telegram
+    CheckCard 80
+    SaveNotchFrame telegram
+    SendStep qa-telegram
+    SendStep alert-dismiss
+    CheckCard 36
+    SendStep open
+    SendStep notices
+    Start-Sleep -Milliseconds 850
+    $panel=[FrameProbe]::Panel($h)
+    if(!$panel.ToInt64()){throw 'Missing Telegram history panel'}
+    $r=[FrameProbe]::Bounds($panel)
+    $scale=[FrameProbe]::Dpi($panel)/96.0
+    $height=($r.b-$r.y)/$scale
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    function CheckTelegramHistory($hwnd){
+       $element=[Windows.Automation.AutomationElement]::FromHandle($hwnd)
+       $buttons=$element.FindAll([Windows.Automation.TreeScope]::Descendants,
+          [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button))
+       $cards=@($buttons|Where-Object {$_.Current.Name -like 'Mở Telegram*'})
+       if($cards.Count -ne 1){throw "Expected a single Telegram card, found $($cards.Count)"}
+    }
+    CheckTelegramHistory $panel
+    SendStep fold
+    Start-Sleep -Milliseconds 5650
+    SendStep open
+    SendStep notices
+    Start-Sleep -Milliseconds 850
+    $panel=[FrameProbe]::Panel($h)
+    if(!$panel.ToInt64()){throw 'Missing reopened history'}
+    CheckTelegramHistory $panel
+    $r=[FrameProbe]::Bounds($panel)
+    if([Math]::Abs(($r.b-$r.y)/$scale-$height) -gt 3){throw 'Lost history after worker shutdown'}
+    'PASS Telegram preview, deduplication and reopened history'
  }finally{$null=[FrameProbe]::SetThreadDpiAwarenessContext($ctx)}
 }finally{
  if(!$p.HasExited){$p.StandardInput.WriteLine("quit");if(!$p.WaitForExit(4500)){throw 'QA still running'}}
