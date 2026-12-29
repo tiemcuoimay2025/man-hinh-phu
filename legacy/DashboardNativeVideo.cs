@@ -67,8 +67,9 @@ namespace SecondScreen
             long raw;uint owner;
             if(args.Length>=5&&long.TryParse(args[4],out raw)&&GetWindowThreadProcessId(new IntPtr(raw),out owner)!=0&&owner==NativeHost.Owner.Id)board=new IntPtr(raw);
             if(!NativeHost.Test&&board!=IntPtr.Zero&&IsWindowVisible(board))new WindowInteropHelper(view).Owner=board;
-            Show();
             var action=args.Length>3?args[3]:"video";
+            if(action!="library")Show();
+            else hidden=true;
             view.Dispatcher.BeginInvoke(new Action(()=>Command(action)),DispatcherPriority.Loaded);
             Task.Run(()=>{
                 try{
@@ -134,6 +135,7 @@ namespace SecondScreen
                     if(closing)return;
                     started=true;Show();music.PlayTrack(item);
                 },q=>Browser(q,null,false));
+                dlg.AccountRequested+=()=>Browser(null,null,false,true);
                 dlg.BindPlayer(music);library=dlg;
                 dlg.Closed+=(s,e)=>{library=null;AfterSearch();};
                 dlg.Deactivated+=(s,e)=>dlg.Dispatcher.BeginInvoke(new Action(()=>{
@@ -147,14 +149,18 @@ namespace SecondScreen
             }
             library.Activate();library.Begin(term,queue);
         }
-        void Browser(string term,string url,bool personal){
+        void Browser(string term,string url,bool personal,bool account=false){
             if(NativeHost.Test||closing)return;
+            bool created=web==null;
             if(web==null){
                 web=new YouTubeSearchWindow(term??"",link=>{started=true;Show();music.Open(link,true);});
                 web.Closed+=(s,e)=>{web=null;AfterSearch();};web.Show();
             }
             if(url!=null){music.SendMedia("pause");web.Watch(url);}
-            else if(personal)web.ShowLibrary();else if(!String.IsNullOrWhiteSpace(term))web.Find(term);
+            else if(account)web.ShowAccount();
+            else if(personal)web.ShowLibrary();
+            else if(!created)web.Find(term??"");
+            if(web.WindowState==WindowState.Minimized)web.WindowState=WindowState.Normal;
             web.Activate();
         }
         void Command(string cmd){
@@ -167,6 +173,7 @@ namespace SecondScreen
                 t.Tick+=(s,e)=>{if(!closing)music.SendMedia("snapshot");};t.Start();return;
             }
             if(cmd=="minimize"){view.WindowState=WindowState.Minimized;return;}
+            if(cmd=="library"){Browser(null,null,true);return;}
             if(cmd=="video"||cmd=="queue"){if(hidden){Show();if(cmd=="video"&&music.Playback!=null)return;}Search(null,cmd=="queue");return;}
             if(cmd=="large"||cmd=="small"){large=cmd=="large";Place(true);return;}
             if(cmd.StartsWith("play-id:",StringComparison.Ordinal)&&YouTubeLink.ValidVideoId(cmd.Substring(8))){
@@ -179,6 +186,12 @@ namespace SecondScreen
             if(cmd=="restart"){music.SendMedia("seek:0");music.SendMedia("play");return;}
             if(cmd=="louder"||cmd=="quieter"){
                 if(music.Playback!=null)music.SetVolume(Math.Max(0,Math.Min(100,music.Playback.Volume+(cmd=="louder"?5:-5))));return;
+            }
+            if(cmd=="mute"){music.SendMedia("mute");return;}
+            if(cmd.StartsWith("seek:",StringComparison.Ordinal)){
+                int seconds;
+                if(int.TryParse(cmd.Substring(5),out seconds)&&seconds>=0&&seconds<10000000)music.SendMedia(cmd);
+                return;
             }
             if(cmd=="toggle"||cmd=="play")started=true;
             if(cmd=="toggle"||cmd=="play"||cmd=="pause"||cmd=="next"||cmd=="previous"||cmd.StartsWith("volume:",StringComparison.Ordinal))music.SendMedia(cmd);

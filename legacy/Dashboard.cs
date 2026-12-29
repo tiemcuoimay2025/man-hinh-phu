@@ -465,6 +465,7 @@ namespace SecondScreen
 
         private void ToggleTheme()
         {
+            if(NativeHost.Active)NativeHost.Send("theme");
             settings.UseLightTheme = !Ui.IsLight;
             Ui.SetTheme(settings.UseLightTheme);
             UpdateThemeControl();
@@ -623,6 +624,7 @@ namespace SecondScreen
                         if (!closing && settings.On(Feature.YouTube)) music.PlayTrack(item);
                     }), DispatcherPriority.Loaded);
                 }, term => OpenMusicBrowser(term, target));
+                window.AccountRequested += () => OpenMusicBrowser(null, target, account:true);
                 window.BindPlayer(music);
                 quickMusic = window;
                 window.Closing += (s,e) => returnFocus = window.IsActive && !closing && priorWindow != IntPtr.Zero;
@@ -655,7 +657,7 @@ namespace SecondScreen
             quickMusic.Begin(query,showQueue);
         }
 
-        private void OpenMusicBrowser(string query, Screen target, string watchUrl = null, bool library = false)
+        private void OpenMusicBrowser(string query, Screen target, string watchUrl = null, bool library = false, bool account = false)
         {
             if (closing || !settings.On(Feature.YouTube)) return;
             if (musicSearch != null)
@@ -699,6 +701,7 @@ namespace SecondScreen
                 music.SendMedia("pause");
                 musicSearch.Watch(watchUrl);
             }
+            else if (account) musicSearch.ShowAccount();
             else if (library) musicSearch.ShowLibrary();
             else musicSearch.FocusQuery();
         }
@@ -746,7 +749,7 @@ namespace SecondScreen
         private void StartVoiceShortcut()
         {
             if (closing || !settings.UsesVoice || island.VoiceRecording || !VoiceKeysHeld()) return;
-            if (settings.DashboardEnabled && !IsVisible && islandWindow == null)
+            if (!NativeHost.Active && settings.DashboardEnabled && !IsVisible && islandWindow == null)
             {
                 bool activate = ShowActivated;
                 ShowActivated = false;

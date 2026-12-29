@@ -193,7 +193,7 @@ namespace SecondScreen
                 "Gần đây, Xem nhiều nhất và Yêu thích được lưu trên máy. Mục Xem nhiều nhất bắt đầu tính từ khi dùng phiên bản này. Bấm biểu tượng ngôi sao để tìm thêm theo kênh.",
                 "Bấm Mở rộng cạnh ô tìm kiếm để xem video lớn hơn. Bấm Thu gọn để xem lại hàng AI và VPS. Bạn cũng có thể chọn bài ngay từ danh sách cạnh video.",
                 "Khi chỉ bật Notch, trình phát mở ở trang chủ Notch sau khi bạn chọn bài. Nhạc vẫn phát khi Notch thu gọn.",
-                "Để đăng nhập, mở Thư viện trên bảng hoặc YouTube ↗ trong ô tìm. Tài khoản dùng riêng cho ứng dụng. Nếu bài hát bị chặn phát nhúng, bấm ↗ cạnh trái tim."
+                "Bấm Thư viện trên Dashboard để mở thư viện YouTube. Nút Trang chủ và Đăng nhập nằm cạnh ô tìm nhanh và trong cửa sổ YouTube. Sau khi YouTube xác nhận đăng nhập, nút đổi thành Tài khoản. Nếu video bị chặn phát nhúng, bấm ↗ cạnh trái tim."
             }, web ? GuideButton("Lưu và tìm nhạc",() => { switches[Feature.YouTube].IsChecked = true; SearchAfterSave=true; Save(); if (DialogResult != true) SearchAfterSave=false; },true)
                    : GuideButton("Tải WebView2",() => Visit(WebViewPage),true));
 

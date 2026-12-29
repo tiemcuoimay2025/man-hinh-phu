@@ -1,6 +1,8 @@
 #![windows_subsystem = "windows"]
 mod data;
 mod notices;
+mod panels;
+mod pet;
 mod win;
 use chrono::{Datelike, Local, Timelike, Utc};
 use serde_json::{Value, json};
@@ -173,6 +175,36 @@ const PREFS: [(&str, bool); 10] = [
     ("NotchWindowsNotifications", false),
     ("ManualAiRefresh", false),
 ];
+// Based on PUW Notch's MIT spring (erikpuw, src/anim.rs). Integrate in small
+// steps so retargeting on mouse re-entry never loses the current velocity.
+#[derive(Default, Clone, Copy)]
+struct Spring {
+    position: f32,
+    velocity: f32,
+}
+impl Spring {
+    fn snap(&mut self, x: f32) {
+        self.position = x;
+        self.velocity = 0.;
+    }
+    fn step(&mut self, goal: f32, mut dt: f32, page: bool) -> bool {
+        let (k, c) = if page { (3025., 110.) } else { (320., 28.) };
+        if page && self.velocity * (self.position - goal) > 0. {
+            self.velocity = 0.;
+        }
+        while dt > 0. {
+            let slice = dt.min(0.004);
+            self.velocity += (k * (goal - self.position) - c * self.velocity) * slice;
+            self.position += self.velocity * slice;
+            dt -= slice;
+        }
+        if (self.position - goal).abs() < 0.1 && self.velocity.abs() < 1.5 {
+            self.snap(goal);
+            return false;
+        }
+        true
+    }
+}
 struct App {
     prefs: Preferences,
     b: Board,
@@ -185,15 +217,22 @@ struct App {
     visible: bool,
     off: bool,
     tick: Timer,
+    pet_timer: Timer,
     motion: Timer,
+    precision: Option<win::MotionClock>,
     leave: Timer,
     notice: Timer,
-    sz: (i32, i32),
+    spring: [Spring; 2],
+    target: (i32, i32),
+    canvas: (i32, i32),
+    duration_sec: f64,
+    cover_id: String,
     secs: u64,
     machine: data::Machine,
     tunnel: Option<data::Tunnel>,
     player: Option<Child>,
     dialog: Option<Child>,
+    panel: panels::Panel,
     quota: Value,
     ai_busy: bool,
     alert: Instant,
@@ -202,6 +241,7 @@ struct App {
 }
 impl App {
     fn apply(&mut self) {
+        self.rest_pet();
         let b = &self.b;
         let i = &self.i;
         let c = &self.c;
@@ -235,34 +275,41 @@ impl App {
         );
         i.set_attached(flag(c, "NotchAttached", false));
         i.set_edge(flag(c, "NotchEdgeLight", true));
-        i.set_pet(num(c, "NotchPet", 1).clamp(0, 3) as i32);
-        i.set_accent(color(
-            [0x91aed9, 0xb2a2d8, 0x76bda7, 0xdd8f9e, 0xddb57b, 0xb5c8cc]
-                [num(c, "NotchPalette", 0).rem_euclid(6) as usize],
-        ));
-        i.set_music(on(c, "NotchMusic") && on(c, "YouTube"));
-        i.set_tomato(on(c, "NotchTimer"));
-        i.set_ai(on(c, "NotchAi"));
-        let mut icons = vec![];
+        let pet = num(c, "NotchPet", 1).clamp(0, 3) as i32;
+        if i.get_pet() != pet {
+            i.set_pet(pet);
+            i.set_pet_strip(pet::sprites(pet));
+        }
+        let colors = [
+            [0x49dcf2, 0x8b74fc, 0xf66cb7],
+            [0xffc26b, 0xf57379, 0xea5db3],
+            [0x6ff5c4, 0x38cfe7, 0x6c95ff],
+        ][num(c, "NotchPalette", 0).rem_euclid(3) as usize];
+        i.set_start_color(color(colors[0]));
+        i.set_accent(color(colors[1]));
+        i.set_end_color(color(colors[2]));
+        i.global::<Skin>().set_light(dark);
+        i.set_show_music(on(c, "NotchMusic") && on(c, "YouTube"));
+        i.set_show_timer(on(c, "NotchTimer"));
+        i.set_show_ai(on(c, "NotchAi"));
         let mut actions = vec![];
-        for (name, s, key) in [
-            ("", "", "home"),
-            ("Gemini", "", "gemini"),
-            ("Controls", "", "controls"),
-            ("", "", "notices"),
-            ("ClipboardHistory", "", "clipboard"),
-            ("NotchDrop", "", "drop"),
-            ("", "", "tools"),
-            ("DisplayPicker", "", "display"),
-            ("", "", "settings"),
-            ("", "", "fold"),
+        for (enabled, key) in [
+            (on(c, "Gemini"), "gemini"),
+            (on(c, "Controls"), "controls"),
+            (flag(c, "NotchWindowsNotifications", false), "notices"),
+            (
+                on(c, "NotchDrop") || on(c, "Screenshot") || on(c, "Recording"),
+                "tools",
+            ),
+            (on(c, "DisplayPicker"), "display"),
+            (on(c, "ClipboardHistory"), "clipboard"),
+            (on(c, "YouTube") && on(c, "MusicSearch"), "video"),
+            (on(c, "NotchDrop"), "drop"),
         ] {
-            if on(c, name) {
-                icons.push(s);
+            if enabled {
                 actions.push(key)
             }
         }
-        i.set_icons(strings(icons));
         i.set_commands(strings(actions));
         let mut names = vec![];
         let mut keys = vec![];
@@ -293,12 +340,14 @@ impl App {
         self.visible = flag(c, "DashboardEnabled", true);
         win::visible(b.window(), self.visible);
         win::visible(i.window(), flag(c, "NotchEnabled", true));
-        self.notices =
-            if flag(c, "NotchEnabled", true) && flag(c, "NotchWindowsNotifications", false) {
-                notices::listen()
-            } else {
-                None
-            };
+        self.notices = if !self.off
+            && flag(c, "NotchEnabled", true)
+            && flag(c, "NotchWindowsNotifications", false)
+        {
+            notices::listen()
+        } else {
+            None
+        };
         if !on(c, "YouTube") {
             self.stop()
         }
@@ -332,78 +381,93 @@ impl App {
         win::board(self.b.window(), s, self.full, self.off);
         self.resize(false)
     }
+    fn draw_notch(&self) {
+        self.i.set_body_w(self.spring[0].position.clamp(94., 500.));
+        self.i.set_body_h(self.spring[1].position.max(3.));
+    }
     fn resize(&mut self, animate: bool) {
-        self.motion.stop();
         let i = &self.i;
-        let c = &self.c;
         let open = i.get_opened();
-        let slim =
-            (self.avoid || flag(c, "NotchSlim", false)) && i.get_notice().is_empty() && !open;
-        i.set_slim(slim);
-        let mut h = 59;
-        if on(c, "NotchMusic") && on(c, "YouTube") {
-            h += 110
-        }
-        if on(c, "NotchTimer") {
-            h += 74
-        }
-        if on(c, "NotchAi") {
-            h += 35
-        }
-        if on(c, "QuickLaunch") {
-            h += 66
-        }
-        if !i.get_notice().is_empty() {
-            h += 41
-        }
-        let dpi = i.window().scale_factor();
+        let pet = if i.get_pet() > 0 { 34 } else { 0 };
         let (w, h) = if open {
-            (470, h.max(105))
-        } else if slim {
-            (128, 5)
+            (490, i.get_open_height().ceil() as i32)
         } else if !i.get_notice().is_empty() {
-            (386, 40)
+            (278 + pet, 54)
+        } else if self.avoid {
+            (94, 3)
+        } else if flag(&self.c, "NotchSlim", false) && !i.get_timing() {
+            (164, if i.get_attached() { 6 } else { 8 })
         } else {
-            (252, 40)
+            (206 + pet, 36)
         };
-        let dest = ((w as f32 * dpi) as i32, (h as f32 * dpi) as i32);
-        if self.sz == dest || !animate {
-            self.sz = dest;
-            win::notch(
-                i.window(),
-                self.screen(),
-                i.get_attached(),
-                self.sz,
-                self.off,
-            );
+        let dock = i.get_attached() || (self.avoid && !open && i.get_notice().is_empty());
+        let dpi = i.window().scale_factor();
+        let px = |n: i32| (n as f32 * dpi).round() as i32;
+        // An invisible margin is click-through. Grow for tall tools, retaining that
+        // space during the return spring so the lower corners are never clipped.
+        let base =
+            (i.get_home_height().ceil() as i32 + 10).max(74 + 43 * self.screens.len() as i32);
+        let needed = px(base.max(h + 6));
+        let canvas = (
+            px(530),
+            if animate {
+                needed.max(self.canvas.1)
+            } else {
+                needed
+            },
+        );
+        if !animate || self.canvas != canvas || i.get_docked() != dock {
+            i.set_docked(dock);
+            win::notch(i.window(), self.screen(), dock, canvas, self.off);
+            self.canvas = canvas;
+            self.place_panel();
+        }
+        let dest = (w, h);
+        if animate && self.target == dest {
             return;
         }
-        let start = self.sz;
-        let begin = Instant::now();
+        self.target = dest;
+        self.motion.stop();
+        self.precision = None;
+        if !animate {
+            self.spring[0].snap(w as f32);
+            self.spring[1].snap(h as f32);
+            self.draw_notch();
+            self.i.window().request_redraw();
+            self.reveal_panel();
+            return;
+        }
+        let page = open && (self.spring[0].position - w as f32).abs() < 0.5;
+        let last = std::cell::Cell::new(Instant::now());
+        self.precision = Some(win::MotionClock::start());
         self.motion
             .start(TimerMode::Repeated, Duration::from_millis(8), move || {
                 with(|a| {
-                    let t = begin.elapsed().as_secs_f32() / 0.3;
-                    let p = if t >= 1. {
-                        1.
-                    } else {
-                        1. - (-6.8 * t).exp() * (8.5 * t).cos()
-                    };
-                    let mix = |s: i32, d: i32| (s as f32 + (d - s) as f32 * p).round() as i32;
-                    let size = (mix(start.0, dest.0).max(80), mix(start.1, dest.1).max(5));
-                    if size != a.sz {
-                        a.sz = size;
-                        win::notch(a.i.window(), a.screen(), a.i.get_attached(), size, a.off);
+                    let now = Instant::now();
+                    let dt = now
+                        .duration_since(last.replace(now))
+                        .as_secs_f32()
+                        .min(0.05);
+                    let running =
+                        a.spring[0].step(w as f32, dt, page) | a.spring[1].step(h as f32, dt, page);
+                    a.draw_notch();
+                    a.reveal_panel();
+                    if !running {
+                        a.motion.stop();
+                        a.precision = None;
+                        if !a.i.get_opened() && a.canvas.1 > needed {
+                            a.resize(false);
+                        }
                     }
-                    if t >= 1. {
-                        a.motion.stop()
-                    }
-                })
-            })
+                });
+            });
     }
     fn publish(&mut self, s: &str) {
         if !flag(&self.c, "NotchEnabled", true) {
             return;
+        }
+        if !self.i.get_opened() {
+            self.rest_pet();
         }
         self.i.set_notice(s.into());
         self.resize(true);
@@ -492,11 +556,18 @@ impl App {
         let run = num(t, "EndUtcTicks", 0) > 0;
         let rest = flag(t, "OnBreak", false);
         let done = num(t, "Completed", 0);
-        let short = ["Th 2", "Th 3", "Th 4", "Th 5", "Th 6", "Th 7", "CN"]
-            [d.weekday().num_days_from_monday() as usize];
+
         let b = &self.b;
         let i = &self.i;
         let hour = now.format("%H:%M").to_string();
+        let mut header = vec![];
+        if on(c, "NotchDate") {
+            header.push(d.format("%d/%m").to_string());
+        }
+        if on(c, "NotchTime") {
+            header.push(hour.clone());
+        }
+        i.set_header_time(header.join("   ·   ").into());
         let count = format!("{:02}:{:02}", left / 60, left % 60);
         let phase = if rest {
             if done == 4 {
@@ -555,7 +626,10 @@ impl App {
         i.set_countdown(count.clone().into());
         i.set_phase(phase.into());
         i.set_play(play.into());
-        let tomato = run && on(c, "NotchTimer");
+        let tomato = (run || left != self.duration()) && on(c, "NotchTimer");
+        let changed = i.get_timing() != tomato;
+        i.set_timing(tomato);
+        i.set_timer_percent(100. * (1. - left as f32 / self.duration() as f32).clamp(0., 1.));
         i.set_time(
             if tomato {
                 count
@@ -569,10 +643,13 @@ impl App {
         i.set_today(if tomato {
             phase.into()
         } else if on(c, "NotchDate") {
-            format!("{short}  ·  {}", d.format("%d/%m")).into()
+            d.format("%d/%m/%Y").to_string().into()
         } else {
             "".into()
         });
+        if changed {
+            self.resize(true);
+        }
     }
     fn instruments(&mut self) {
         let n = self.secs;
@@ -598,12 +675,7 @@ impl App {
                 data::vps(self.b.as_weak(), txt(c, "VpsUrl").to_owned())
             }
         }
-        if notch && n % 87 == 37 && flag(c, "PetMotion", true) {
-            self.i.set_moving(true);
-            Timer::single_shot(Duration::from_millis(370), || {
-                with(|a| a.i.set_moving(false))
-            })
-        }
+        self.pet_tick();
         if notch && !self.i.get_opened() {
             let avoid = flag(c, "NotchAvoidBrowserTabs", true) && win::overlap(self.screen());
             if avoid != self.avoid {
@@ -668,7 +740,7 @@ impl App {
                     }
                     let c = &a.c;
                     let mut items = vec![];
-                    let mut summary = vec![];
+
                     for (name, feature, logo, tint) in [
                         ("Claude Code", "Claude", "C", 0xe29778),
                         ("Codex", "Codex", "O", 0x83beaa),
@@ -730,17 +802,14 @@ impl App {
                             tint: color(tint),
                             hint: hint.into(),
                         });
-                        summary.push(format!(
-                            "{feature} {}",
-                            if five < 0 {
-                                "—".into()
-                            } else {
-                                format!("{five}%")
-                            }
-                        ));
                     }
-                    a.b.set_quotas(model(items));
-                    a.i.set_quota(summary.join("    ·    ").into())
+                    let old = a.i.get_open_height();
+                    let data = model(items);
+                    a.b.set_quotas(data.clone());
+                    a.i.set_limits(data);
+                    if old != a.i.get_open_height() {
+                        a.resize(true);
+                    }
                 })
             });
         });
@@ -764,7 +833,7 @@ impl App {
         }
         self.media(&Value::Null)
     }
-    fn media(&self, v: &Value) {
+    fn media(&mut self, v: &Value) {
         let title = if txt(v, "Title").is_empty() {
             "YouTube Video"
         } else {
@@ -789,6 +858,35 @@ impl App {
         );
         self.b.set_playing(playing);
         self.b.set_elapsed(elapsed);
+        self.duration_sec = dur;
+        let mmss = |secs: f64| {
+            let s = secs.max(0.) as u64;
+            format!("{}:{:02}", s / 60, s % 60)
+        };
+        self.i.set_elapsed_text(if dur > 0. {
+            mmss(pos).into()
+        } else {
+            "".into()
+        });
+        self.i.set_remain_text(if dur > 0. {
+            format!("−{}", mmss(dur - pos)).into()
+        } else {
+            "".into()
+        });
+        let id = txt(v, "VideoId");
+        if id != self.cover_id {
+            self.cover_id = id.to_owned();
+            self.i.set_has_cover(false);
+            self.i.set_cover(slint::Image::default());
+            if !id.is_empty() && on(&self.c, "NotchMusic") {
+                data::cover(self.cover_id.clone());
+            }
+        }
+        self.i
+            .set_has_media(!v.is_null() && !txt(v, "Title").is_empty());
+        self.i.set_artist(txt(v, "Artist").into());
+        self.i.set_volume(num(v, "Volume", 0) as f32);
+        self.i.set_muted(flag(v, "Muted", false));
         self.i.set_video(title.into());
         self.i.set_playing(playing);
         self.i.set_progress(elapsed);
@@ -855,6 +953,9 @@ impl App {
         self.dialog_files(cmd, &[])
     }
     fn dialog_files(&mut self, cmd: &str, files: &[String]) {
+        if self.open_panel(cmd, files) {
+            return;
+        }
         if self.dialog.is_some() {
             return;
         }
@@ -866,6 +967,7 @@ impl App {
         match child.spawn() {
             Ok(mut p) => {
                 let output = p.stdout.take().unwrap();
+                let child_id = p.id();
                 std::thread::spawn(move || {
                     for line in std::io::BufReader::new(output)
                         .lines()
@@ -890,16 +992,17 @@ impl App {
                             post(line)
                         }
                     }
+                    let _ = slint::invoke_from_event_loop(move || {
+                        with(|a| {
+                            if a.dialog.as_ref().is_some_and(|p| p.id() == child_id) {
+                                win::visible(a.i.window(), flag(&a.c, "NotchEnabled", true));
+                                a.check_dialog();
+                            }
+                        })
+                    });
                 });
                 self.dialog = Some(p);
-                self.i.set_opened(false);
-                self.resize(true);
-                if matches!(
-                    cmd,
-                    "gemini" | "voice" | "clipboard" | "controls" | "notices" | "drop" | "tools"
-                ) {
-                    win::visible(self.i.window(), false)
-                }
+                self.action("fold");
             }
             Err(_) => self.publish("Không mở được tiện ích. Kiểm tra thư mục components."),
         }
@@ -920,6 +1023,7 @@ impl App {
                 }
             }
             "notch" => {
+                self.hide_panel();
                 let v = !flag(&self.c, "NotchEnabled", true);
                 update(&mut self.c, "NotchEnabled", json!(v));
                 self.apply()
@@ -927,23 +1031,35 @@ impl App {
             "about" => {
                 let _ = self.about.show();
             }
+            "notch-dpi" => self.resize(false),
+            "warm-tools" => self.warm_panel(),
             "open" | "home" => {
                 self.leave.stop();
+                if cmd == "home" {
+                    self.hide_panel();
+                    self.i.set_picking(false);
+                    self.resize(true);
+                }
                 if !self.i.get_opened() {
                     self.i.set_opened(true);
+                    self.play_pet(pet::Motion::Hop);
                     self.resize(true)
                 }
             }
             "leave" => self
                 .leave
-                .start(TimerMode::SingleShot, Duration::from_millis(460), || {
+                .start(TimerMode::SingleShot, Duration::from_millis(170), || {
                     with(|a| {
                         if !win::inside(a.i.window()) {
-                            a.action("fold")
+                            a.outside_panel()
                         }
                     })
                 }),
             "fold" => {
+                self.hide_panel();
+                self.leave.stop();
+                self.rest_pet();
+                self.i.set_picking(false);
                 self.i.set_opened(false);
                 self.resize(true)
             }
@@ -961,19 +1077,50 @@ impl App {
                 self.position()
             }
             "display" => {
-                let s = self
-                    .screens
-                    .iter()
-                    .position(|v| v.name == self.screen().name)
-                    .unwrap_or(0);
-                let name = &self.screens[(s + 1) % self.screens.len()].name;
-                update(&mut self.c, "NotchDisplay", json!(name));
-                self.action("fold");
-                self.position()
+                self.hide_panel();
+                self.i.set_screens(model(
+                    self.screens
+                        .iter()
+                        .enumerate()
+                        .map(|(n, s)| {
+                            format!(
+                                "{}Màn hình {}   ·   {} × {}{}",
+                                if self.screen().name == s.name {
+                                    "✓   "
+                                } else {
+                                    ""
+                                },
+                                n + 1,
+                                s.w,
+                                s.h,
+                                if s.primary { "   ·   Chính" } else { "" }
+                            )
+                            .into()
+                        })
+                        .collect(),
+                ));
+                self.i.set_picking(!self.i.get_picking());
+                self.resize(true);
+            }
+            s if s.starts_with("choose-") && self.i.get_picking() => {
+                if let Some(screen) = s[7..]
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|k| self.screens.get(k))
+                {
+                    let name = screen.name.clone();
+                    update(&mut self.c, "NotchDisplay", json!(name));
+                    self.i.set_picking(false);
+                    self.i.set_opened(false);
+                    self.avoid = false;
+                    self.resize(false);
+                }
             }
             "theme" => {
                 let v = !flag(&self.c, "UseLightTheme", false);
                 update(&mut self.c, "UseLightTheme", json!(v));
+                self.i.global::<Skin>().set_light(v);
+                self.prefs.global::<Skin>().set_light(v);
                 self.b.global::<Skin>().set_light(v)
             }
             "expand" => {
@@ -985,6 +1132,7 @@ impl App {
             "timer" | "reset" | "skip" => self.timer_action(cmd),
             "refresh" => self.refresh_ai(true),
             "feed" => {
+                let mut reaction = pet::Motion::Hop;
                 if flag(&self.c, "PetMeals", true) {
                     let now = Local::now();
                     let slot = match now.hour() {
@@ -1002,18 +1150,20 @@ impl App {
                         * 10000000
                         + 621355968000000000;
                     if slot > 0 && meal > num(&self.c, "LastPetMeal", 0) {
+                        reaction = pet::Motion::Eat;
                         update(&mut self.c, "LastPetMeal", json!(meal));
                         self.publish("Cảm ơn anh, ngon quá!")
                     } else {
                         self.publish("Bé vẫn còn no")
                     }
                 }
+                self.play_pet(reaction);
             }
             "stop" => self.stop(),
             "notice" => self.dialog("notices"),
             "save-error" => self.publish("Chưa lưu được cài đặt"),
-            "video" | "queue" | "like" | "toggle" | "previous" | "next" | "louder" | "quieter"
-            | "repeat" | "shuffle" | "minimize" | "cycle" => self.music(cmd),
+            "video" | "library" | "queue" | "like" | "toggle" | "previous" | "next" | "louder"
+            | "quieter" | "repeat" | "shuffle" | "minimize" | "cycle" => self.music(cmd),
             "settings" => {
                 self.action("fold");
                 let _ = self.prefs.show();
@@ -1049,7 +1199,15 @@ impl App {
             s if s.starts_with("volume:") && s[7..].parse::<u8>().is_ok_and(|v| v <= 100) => {
                 self.music(s)
             }
-            "pause" | "play" | "restart" => {
+            s if s.starts_with("seek-percent:") && self.player.is_some() => {
+                if let Ok(n @ 0..=100) = s[13..].parse::<u8>() {
+                    self.music(&format!(
+                        "seek:{}",
+                        (self.duration_sec * n as f64 / 100.).round() as u32
+                    ))
+                }
+            }
+            "mute" | "pause" | "play" | "restart" => {
                 if self.player.is_some() {
                     self.music(cmd)
                 }
@@ -1080,8 +1238,7 @@ impl App {
             _ => {}
         }
     }
-    fn beat(&mut self) {
-        self.secs += 1;
+    fn check_dialog(&mut self) {
         if self
             .dialog
             .as_mut()
@@ -1089,16 +1246,24 @@ impl App {
         {
             self.dialog = None;
             win::visible(self.i.window(), flag(&self.c, "NotchEnabled", true));
-            if let Ok(c) = load() {
-                if c != self.c {
-                    if c["Oracle"] != self.c["Oracle"] || c["VpsUrl"] != self.c["VpsUrl"] {
-                        self.tunnel = None
-                    }
-                    self.c = c;
-                    self.apply();
-                    return;
+            self.reload_settings();
+        }
+    }
+    fn reload_settings(&mut self) {
+        if let Ok(c) = load() {
+            if c != self.c {
+                if c["Oracle"] != self.c["Oracle"] || c["VpsUrl"] != self.c["VpsUrl"] {
+                    self.tunnel = None
                 }
+                self.c = c;
+                self.apply();
             }
+        }
+    }
+    fn beat(&mut self) {
+        self.secs += 1;
+        if self.dialog.is_some() {
+            self.check_dialog();
         }
         self.clock();
         self.instruments();
@@ -1139,7 +1304,8 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
     let screens = win::screens();
     let s = screens.first().ok_or("Windows không tìm thấy màn hình")?;
     let full = screens.len() > 1;
-    let x = if off { -15000 } else { s.x };
+    // Place both windows only after the borderless styles and user's DPI are known.
+    let x = -15000;
     b.window()
         .set_position(slint::PhysicalPosition::new(x, s.y));
     i.window()
@@ -1164,15 +1330,22 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         visible: true,
         off,
         tick: Timer::default(),
+        pet_timer: Timer::default(),
         motion: Timer::default(),
+        precision: None,
         leave: Timer::default(),
         notice: Timer::default(),
-        sz: (252, 40),
+        spring: Default::default(),
+        target: (0, 0),
+        canvas: (0, 0),
+        duration_sec: 0.,
+        cover_id: String::new(),
         secs: 0,
         machine: Default::default(),
         tunnel: None,
         player: None,
         dialog: None,
+        panel: Default::default(),
         quota: Value::Null,
         ai_busy: false,
         alert: Instant::now(),
@@ -1228,6 +1401,28 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn spring_reversal_and_settling() {
+        for hz in [30, 60, 120, 144] {
+            let mut x = Spring::default();
+            x.snap(240.);
+            for _ in 0..hz {
+                x.step(490., 1. / hz as f32, false);
+                assert!(x.position <= 495.);
+            }
+            assert_eq!(x.position, 490.);
+            for _ in 0..3 {
+                x.step(240., 1. / hz as f32, false);
+            }
+            let mid = x.position;
+            assert!(mid < 490. && x.velocity < 0.);
+            for _ in 0..hz {
+                x.step(490., 1. / hz as f32, false);
+            }
+            assert_eq!(x.position, 490.);
+            assert_eq!(x.velocity, 0.);
+        }
+    }
     #[test]
     fn tet() {
         assert_eq!(

@@ -19,17 +19,37 @@ namespace SecondScreen
     {
         // Both views live on the dashboard dispatcher. Keep the existing browsing profile.
         private static Task<CoreWebView2Environment> environment;
+        private static string DirectoryPath {
+            get {
+                return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+                    NativeHost.Test ? "ManHinhPhu.Native" : "ManHinhPhu", NativeHost.Test ? "QA-WebView2" : "YouTubeBrowseView");
+            }
+        }
+        // A UI hint only. No cookies, credentials or account identifiers are read.
+        // QuickMusic can draw the last confirmed label without starting WebView2.
+        private static string AccountHint {
+            get { return Path.Combine(Environment.GetEnvironmentVariable("WEBVIEW2_USER_DATA_FOLDER") ?? DirectoryPath, "mhp-account-present"); }
+        }
+        private static bool? signedIn;
+        internal static bool HasAccount { get { return signedIn ?? File.Exists(AccountHint); } }
+        internal static string AccountLabel { get { return HasAccount ? "Tài khoản" : "Đăng nhập"; } }
+        internal static void RememberAccount(bool present)
+        {
+            if (signedIn == present) return;
+            signedIn = present;
+            try {
+                if (present && !File.Exists(AccountHint)) File.WriteAllBytes(AccountHint, new byte[0]);
+                if (!present && File.Exists(AccountHint)) File.Delete(AccountHint);
+            } catch (IOException) {} catch (UnauthorizedAccessException) {}
+        }
         public static Task<CoreWebView2Environment> GetAsync()
         {
             if (environment == null || environment.IsFaulted || environment.IsCanceled)
             {
-                string directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "ManHinhPhu", "YouTubeBrowseView");
                 // A Notch hotkey is a user action outside the embedded page. Scope playback
                 // to this app's YouTube environment. Search and library views remain muted.
-                if (NativeHost.Test) directory = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ManHinhPhu.Native", "QA-WebView2");
                 var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required" + (NativeHost.Test ? " --mute-audio" : ""));
-                environment = CoreWebView2Environment.CreateAsync(null, directory, options);
+                environment = CoreWebView2Environment.CreateAsync(null, DirectoryPath, options);
             }
             return environment;
         }

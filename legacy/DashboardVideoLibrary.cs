@@ -36,6 +36,7 @@ namespace SecondScreen
         private string coverId;
         private int offset, rotation;
         internal bool Pinned { get; private set; }
+        internal event Action AccountRequested;
 
         private static Button Tool(string glyph, string name, Action click, Brush color, int width = 30)
         {
@@ -94,18 +95,28 @@ namespace SecondScreen
             Ui.Put(search,input,2); Ui.Put(search,hint,2);
             clear = Tool(CloseIcon,"Xóa nội dung tìm kiếm",()=>{ input.Clear(); input.Focus(); },Ui.Muted,24);
             Ui.Put(search,clear,3);
-            var web = Small("YouTube  ↗",OpenWeb);
-            web.ToolTip = "Duyệt YouTube đầy đủ và đăng nhập";
+            var home = Small("Trang chủ",()=>{ Close(); browse(""); });
+            home.ToolTip = "Mở trang chủ YouTube trong ứng dụng";
+            var account = Small(YouTubeProfile.AccountLabel,()=>{
+                Close();
+                if(AccountRequested!=null)AccountRequested();
+                else browse("");
+            });
+            account.Foreground = Ui.Blue;
+            account.ToolTip = "Tài khoản YouTube riêng của ứng dụng";
+            var web = Tool(Outside,"Mở nội dung tìm kiếm trên YouTube",OpenWeb,Ui.Muted);
             pin = Tool(Pin, "Ghim cửa sổ khi làm việc khác", () => {
                 Pinned = !Pinned;
                 YouTubePane.SetIcon(pin,Pin,Pinned ? Ui.Blue : Ui.Muted);
                 pin.Background = Pinned ? Ui.Track : Brushes.Transparent;
                 pin.ToolTip = Pinned ? "Bỏ ghim cửa sổ" : "Ghim cửa sổ khi làm việc khác";
             },Ui.Muted);
-            var top = Ui.Columns(148,-1,18,182);
+            var top = Ui.Columns(137,-1,12,306);
             Ui.Put(top,brand);
             Ui.Put(top,Ui.Well(search,new Thickness(12,4,8,4)),1);
-            Ui.Put(top,Ui.Horizontal(web,Ui.Space(12),pin,Ui.Space(6),Tool(CloseIcon,"Đóng (Esc)",Close,Ui.Muted)),3);
+            var actions=Ui.Horizontal(home,Ui.Space(6),account,Ui.Space(6),web,Ui.Space(4),pin,Ui.Space(4),Tool(CloseIcon,"Đóng (Esc)",Close,Ui.Muted));
+            actions.HorizontalAlignment=HorizontalAlignment.Right;
+            Ui.Put(top,actions,3);
             saved = Small("Đã lưu",()=>Switch(4));
             saved.ToolTip = "Danh sách phát trên máy";
             var tabs=Ui.Horizontal(queue,Ui.Space(4),recent,Ui.Space(4),favorites,Ui.Space(4),saved);

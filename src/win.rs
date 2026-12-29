@@ -80,24 +80,45 @@ pub fn board(w: &slint::Window, s: &Screen, full: bool, off: bool) {
         );
     }
 }
-pub fn notch(w: &slint::Window, s: &Screen, a: bool, sz: (i32, i32), off: bool) {
-    unsafe {
-        let h = hwnd(w);
-        let (width, height) = sz;
-        let rad = height.min(50);
-        let region =
-            CreateRoundRectRgn(0, if a { -rad } else { 0 }, width + 1, height + 1, rad, rad);
-        if SetWindowRgn(h, region, 0) == 0 {
-            DeleteObject(region);
+#[link(name = "winmm")]
+unsafe extern "system" {
+    fn timeBeginPeriod(period: u32) -> u32;
+    fn timeEndPeriod(period: u32) -> u32;
+}
+// Only hold the high resolution timer during a transition.
+pub struct MotionClock(bool);
+impl MotionClock {
+    pub fn start() -> Self {
+        Self(unsafe { timeBeginPeriod(1) == 0 })
+    }
+}
+impl Drop for MotionClock {
+    fn drop(&mut self) {
+        if self.0 {
+            unsafe {
+                timeEndPeriod(1);
+            }
         }
+    }
+}
+pub fn notch(w: &slint::Window, s: &Screen, dock: bool, canvas: (i32, i32), off: bool) {
+    unsafe {
         SetWindowPos(
-            h,
+            hwnd(w),
             HWND_TOPMOST,
-            if off { -15000 } else { s.x + (s.w - width) / 2 },
-            s.y + if a { 0 } else { 9 },
-            width,
-            height,
-            SWP_NOACTIVATE,
+            if off {
+                -15000
+            } else {
+                s.x + (s.w - canvas.0) / 2
+            },
+            s.y + if dock {
+                0
+            } else {
+                (9. * w.scale_factor()).round() as i32
+            },
+            canvas.0,
+            canvas.1,
+            SWP_NOACTIVATE | SWP_NOCOPYBITS,
         );
     }
 }
@@ -107,7 +128,11 @@ pub fn inside(w: &slint::Window) -> bool {
         GetCursorPos(&mut p);
         let mut r = RECT::default();
         GetWindowRect(hwnd(w), &mut r);
-        p.x >= r.left && p.x < r.right && p.y >= r.top && p.y < r.bottom
+        p.x >= r.left
+            && p.x < r.right
+            && p.y >= r.top
+            && p.y < r.bottom
+            && WindowFromPoint(p) == hwnd(w)
     }
 }
 pub fn overlap(s: &Screen) -> bool {
@@ -205,15 +230,39 @@ pub fn hotkeys(h: HWND, c: &Value) {
         }
     }
 }
+// winit may restore a resizable caption on DPI/style changes. With a custom
+// window region Windows then paints a classic caption on top of Slint.
+fn borderless(index: i32, style: u32, id: usize) -> u32 {
+    if index == GWL_STYLE {
+        (style & !(WS_CAPTION | WS_THICKFRAME | WS_SYSMENU | WS_MINIMIZEBOX | WS_MAXIMIZEBOX))
+            | WS_POPUP
+    } else {
+        (style
+            & !(WS_EX_APPWINDOW
+                | WS_EX_WINDOWEDGE
+                | WS_EX_CLIENTEDGE
+                | WS_EX_DLGMODALFRAME
+                | WS_EX_STATICEDGE))
+            | WS_EX_TOOLWINDOW
+            | if id == 2 { WS_EX_LAYERED } else { 0 }
+    }
+}
 pub fn setup(h: HWND, id: usize) {
     unsafe {
-        let st = GetWindowLongPtrW(h, GWL_EXSTYLE) as u32;
-        SetWindowLongPtrW(
-            h,
-            GWL_EXSTYLE,
-            ((st | WS_EX_TOOLWINDOW) & !WS_EX_APPWINDOW) as isize,
-        );
         SetWindowSubclass(h, Some(handler), id, 0);
+        for index in [GWL_STYLE, GWL_EXSTYLE] {
+            let st = GetWindowLongPtrW(h, index) as u32;
+            SetWindowLongPtrW(h, index, borderless(index, st, id) as isize);
+        }
+        SetWindowPos(
+            h,
+            null_mut(),
+            0,
+            0,
+            0,
+            0,
+            SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED,
+        );
         if id == 1 {
             tray(h, NIM_ADD)
         }
@@ -236,6 +285,13 @@ unsafe extern "system" fn handler(
 ) -> LRESULT {
     unsafe {
         match msg {
+            WM_STYLECHANGING if l != 0 && matches!(w as i32, GWL_STYLE | GWL_EXSTYLE) => {
+                let style = &mut *(l as *mut STYLESTRUCT);
+                style.styleNew = borderless(w as i32, style.styleNew, id);
+                return 0;
+            }
+            WM_NCCALCSIZE | WM_NCPAINT => return 0,
+            WM_NCACTIVATE => return 1,
             TRAY if l as u32 == WM_RBUTTONUP => {
                 let menu = CreatePopupMenu();
                 let entries = [
@@ -302,6 +358,7 @@ unsafe extern "system" fn handler(
                 return 0;
             }
             WM_DISPLAYCHANGE if id == 1 => post("displays"),
+            WM_DPICHANGED if id == 2 => post("notch-dpi"),
             WM_HOTKEY => {
                 post(if w == 1 { "video" } else { "voice" });
                 return 0;
@@ -314,14 +371,15 @@ unsafe extern "system" fn handler(
                 _ => {}
             },
             WM_MOUSEMOVE if id == 2 => {
+                if HOVER.replace(true) {
+                    return DefSubclassProc(h, msg, w, l);
+                }
                 let mut track = TRACKMOUSEEVENT::default();
                 track.cbSize = std::mem::size_of_val(&track) as u32;
                 track.dwFlags = TME_LEAVE;
                 track.hwndTrack = h;
                 TrackMouseEvent(&mut track);
-                if !HOVER.replace(true) {
-                    post("open")
-                }
+                post("open");
             }
             0x02a3 if id == 2 => {
                 HOVER.set(false);

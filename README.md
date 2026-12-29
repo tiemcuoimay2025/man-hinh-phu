@@ -1,12 +1,14 @@
-# Màn hình phụ 1.1.0
+# Màn hình phụ 1.1.7
 
-[Trang giới thiệu](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.0/Man-hinh-phu-Setup.exe) · [Tải bản portable](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.0/Man-hinh-phu-Native-win-x64.zip) · [Ghi chú và SHA-256](RELEASE-1.1.0.md)
+[Trang giới thiệu](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.7/Man-hinh-phu-Setup.exe) · [Tải bản portable](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.7/Man-hinh-phu-Native-win-x64.zip) · [Ghi chú và SHA-256](RELEASE-1.1.7.md)
 
 Dashboard hiển thị lịch âm, thời tiết, Pomodoro, chỉ số máy tính, hạn mức AI, VPS và YouTube. Notch giúp điều khiển nhạc, xem thông báo, dùng Gemini, dịch nội dung và chuyển tệp trong mạng LAN.
 
 ![Trang giới thiệu Màn hình phụ](assets/preview.jpg)
 
-## Có gì mới trong bản Native?
+## Có gì mới trong bản 1.1.7?
+
+Trang chủ Notch hiển thị các mục đã bật cùng lúc. Hàng nút luôn hiện khi chuyển tiện ích. Thú cưng pixel chớp mắt, chạy nhảy và phản ứng khi được cho ăn. Nút **Thư viện** trên Dashboard mở thư viện YouTube. Cả hai cửa sổ YouTube đều có **Trang chủ** và **Đăng nhập**.
 
 Giao diện Dashboard, trang chính Notch và cài đặt nhanh sử dụng Rust và Slint. Một số tiện ích vẫn dùng WPF trên .NET Framework 4.8 và được mở theo nhu cầu. WebView2 chỉ chạy khi cần duyệt hoặc phát YouTube. Chọn **Ẩn** để nghe nền hoặc **Dừng và đóng YouTube** từ khay hệ thống để giải phóng trình phát.
 
