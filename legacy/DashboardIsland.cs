@@ -906,6 +906,25 @@ namespace SecondScreen
             Fit();
         }
 
+        private readonly Dictionary<string, Task<ImageSource>> noticeIcons = new Dictionary<string, Task<ImageSource>>();
+        private async void SetNoticeIcon(Image view, WindowsNotice notice)
+        {
+            string id = NoticeActions.Sender(notice);
+            if (id == null) return;
+            try
+            {
+                Task<ImageSource> task;
+                if (!noticeIcons.TryGetValue(id, out task))
+                {
+                    if (noticeIcons.Count >= 12) noticeIcons.Clear();
+                    noticeIcons[id] = task = Task.Run(() => NoticeActions.ReadIcon(id));
+                }
+                var image = await task;
+                if (image != null && !disposed) { view.Source = image; view.Visibility = Visibility.Visible; }
+            }
+            catch (Exception) { /* A missing icon must never hide a notification. */ }
+        }
+
         private void RefreshWindowsHistory()
         {
             windowsList.Children.Clear();
@@ -930,10 +949,26 @@ namespace SecondScreen
                 card.Padding = new Thickness(10, 6, 10, 6);
                 card.FontWeight = FontWeights.Normal;
                 var arrow = Ui.Icon("M6,18 L18,6 M7,6 H18 V17", Ui.Blue, 14);
-                card.Content = Ui.Vertical(Ui.Row(app, Ui.Horizontal(time, Ui.Space(8), arrow)), Ui.Space(0, 2), title, body);
+                var logo = new Image { Width = 18, Height = 18, Margin = new Thickness(0,0,6,0), Visibility = Visibility.Collapsed };
+                SetNoticeIcon(logo, item);
+                var header = new DockPanel();
+                DockPanel.SetDock(logo, Dock.Left);
+                header.Children.Add(logo);
+                header.Children.Add(app);
+                card.Content = Ui.Vertical(Ui.Row(header, Ui.Horizontal(time, Ui.Space(8), arrow)), Ui.Space(0, 2), title, body);
                 AutomationProperties.SetName(card, action + " · " + item.Title);
                 card.Margin = new Thickness(0, 0, 4, 5);
-                windowsList.Children.Add(card);
+                if (NoticeActions.IsMessaging(item))
+                {
+                    var reply = Ui.Button("Trả lời ↗", () => OpenNotification(null), Ui.Blue,
+                        "Mở Trung tâm thông báo Windows. Chọn thông báo gốc để trả lời nếu có ô nhập.");
+                    reply.FontSize = NotchType.Label;
+                    reply.Padding = new Thickness(8,5,8,5);
+                    reply.VerticalAlignment = VerticalAlignment.Center;
+                    reply.Margin = new Thickness(1,0,4,5);
+                    windowsList.Children.Add(Ui.Row(card, reply));
+                }
+                else windowsList.Children.Add(card);
             }
         }
 

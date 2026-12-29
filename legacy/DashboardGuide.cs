@@ -157,7 +157,7 @@ namespace SecondScreen
             Topic(page,Ui.MonitorIcon,Ui.Blue,"Màn hình, Notch và khay hệ thống","F10  ·  F11",new[] {
                 "Nhấn Windows + P và chọn Mở rộng (Extend). Trong cài đặt hiển thị của Windows, chọn màn hình phụ rồi chọn Dọc (Portrait) nếu đã xoay màn hình.",
                 "F10 đổi màn hình. F11 bật hoặc tắt toàn màn hình. Esc trở về cửa sổ. Trong Tổng quan, chọn màn hình riêng cho Notch và bật thông báo nếu muốn.",
-                "Bấm chuông trên Notch rồi bấm một thẻ để mở ứng dụng gửi. Để vào đúng cuộc trò chuyện hoặc trả lời, bấm Mở trong Windows rồi chọn thông báo gốc nếu còn. Xóa tất cả chỉ xóa lịch sử trên Notch.",
+                "Tin mới hiện trên Notch 5 giây. Rê chuột để giữ, bấm thẻ để mở ứng dụng gửi. Bấm chuông để xem lại. Trả lời ↗ mở Trung tâm thông báo Windows. Chọn tin gốc và nhập câu trả lời nếu ứng dụng hỗ trợ. Xóa tất cả chỉ xóa lịch sử trên Notch.",
                 "Vào Tổng quan → Hiển thị để bật riêng Dashboard màn hình 2 và Notch. Khi Dashboard tắt, Notch dùng màn hình đã chọn hoặc màn hình chính. Nếu tắt cả hai, bấm phải biểu tượng cạnh đồng hồ Windows rồi chọn Cài đặt.",
                 "Trong Tổng quan → Thú cưng pixel, chọn loài và bật Chạy nhảy hoặc Nhắc cho ăn. Bấm Cho ăn trên trang chủ Notch vào các bữa 7h, 12h và 18h. Mỗi bữa cho ăn một lần.",
                 "Trên Notch, bấm biểu tượng Clipboard để tìm văn bản, liên kết hoặc ảnh trong Win + V. Chọn một mục để sao chép rồi nhấn Ctrl + V ở nơi cần dán. Bật lịch sử trong Cài đặt Windows → Hệ thống → Clipboard nếu cần.",

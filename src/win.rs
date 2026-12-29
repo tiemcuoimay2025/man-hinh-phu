@@ -379,7 +379,7 @@ unsafe extern "system" fn handler(
                 track.dwFlags = TME_LEAVE;
                 track.hwndTrack = h;
                 TrackMouseEvent(&mut track);
-                post("open");
+                post("hover");
             }
             0x02a3 if id == 2 => {
                 HOVER.set(false);
@@ -430,5 +430,122 @@ pub fn sound() {
 pub fn drop_files(w: &slint::Window, enabled: bool) {
     unsafe {
         DragAcceptFiles(hwnd(w), enabled as i32);
+    }
+}
+
+fn sender_id(id: &str) -> bool {
+    !id.is_empty()
+        && id.len() <= 128
+        && id.trim() == id
+        && id != "."
+        && id != ".."
+        && id
+            .chars()
+            .all(|c| c.is_alphanumeric() || ".-_!{} ()".contains(c))
+}
+// Only the Windows app identity is used here. Notification text is never executed.
+fn with_sender<T: Default>(id: &str, f: impl FnOnce(*mut Common::ITEMIDLIST) -> T) -> T {
+    if !sender_id(id) {
+        return T::default();
+    }
+    unsafe {
+        let mut pidl = null_mut();
+        if SHParseDisplayName(
+            wide(&format!("shell:AppsFolder\\{id}")).as_ptr(),
+            null_mut(),
+            &mut pidl,
+            0,
+            null_mut(),
+        ) < 0
+            || pidl.is_null()
+        {
+            return T::default();
+        }
+        let result = f(pidl);
+        windows_sys::Win32::System::Com::CoTaskMemFree(pidl.cast());
+        result
+    }
+}
+pub fn open_sender(id: &str) -> bool {
+    with_sender(id, |item| unsafe {
+        let mut info = SHELLEXECUTEINFOW {
+            cbSize: std::mem::size_of::<SHELLEXECUTEINFOW>() as u32,
+            fMask: SEE_MASK_IDLIST | SEE_MASK_FLAG_NO_UI,
+            lpIDList: item.cast(),
+            nShow: SW_SHOWNORMAL,
+            ..Default::default()
+        };
+        ShellExecuteExW(&mut info) != 0
+    })
+}
+pub fn sender_icon(id: &str) -> Vec<u8> {
+    with_sender(id, |item| unsafe {
+        let mut file = SHFILEINFOW::default();
+        if SHGetFileInfoW(
+            item.cast(),
+            0,
+            &mut file,
+            std::mem::size_of::<SHFILEINFOW>() as u32,
+            SHGFI_PIDL | SHGFI_ICON,
+        ) == 0
+            || file.hIcon.is_null()
+        {
+            return vec![];
+        }
+        let mut bytes = vec![];
+        let dc = CreateCompatibleDC(null_mut());
+        if !dc.is_null() {
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: 32,
+                    biHeight: -32,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut ptr = null_mut();
+            let bitmap = CreateDIBSection(dc, &info, DIB_RGB_COLORS, &mut ptr, null_mut(), 0);
+            if !bitmap.is_null() {
+                let old = SelectObject(dc, bitmap);
+                if !ptr.is_null() {
+                    ptr.cast::<u8>().write_bytes(0, 4096);
+                    if DrawIconEx(dc, 0, 0, file.hIcon, 32, 32, 0, null_mut(), DI_NORMAL) != 0 {
+                        GdiFlush();
+                        bytes = std::slice::from_raw_parts(ptr.cast::<u8>(), 4096).to_vec();
+                        for px in bytes.chunks_exact_mut(4) {
+                            px.swap(0, 2)
+                        }
+                        if !bytes.chunks_exact(4).any(|px| px[3] > 0) {
+                            bytes.clear()
+                        }
+                    }
+                }
+                SelectObject(dc, old);
+                DeleteObject(bitmap);
+            }
+            DeleteDC(dc);
+        }
+        DestroyIcon(file.hIcon);
+        bytes
+    })
+}
+#[test]
+fn registered_ids_only() {
+    for id in ["com.vng.zalo", "Microsoft.App_1!App"] {
+        assert!(sender_id(id))
+    }
+    for id in [
+        "",
+        "..",
+        "../Zalo",
+        "ms-settings:",
+        "C:\\a.exe",
+        "foo\" /s",
+        "cmd&calc",
+    ] {
+        assert!(!sender_id(id))
     }
 }

@@ -1,6 +1,6 @@
 # Màn hình phụ · Native
 
-Phiên bản 1.1.7 cho Windows x64 · Minh Tâm Đoàn.
+Phiên bản 1.1.8 cho Windows x64 · Minh Tâm Đoàn.
 
 ## Cài đặt và sử dụng
 
@@ -26,7 +26,7 @@ Dashboard, trang chính Notch, cài đặt nhanh, khay hệ thống, Pomodoro, l
 
 Các bảng chuyên dụng dùng lại mã .NET Framework 4.8 của bản 1.0.6 theo yêu cầu, gồm cài đặt nâng cao, hướng dẫn, Gemini, thông báo, Clipboard, Drop, công cụ, điều khiển, trình phát và một số nguồn dữ liệu. Giao diện chính không chạy trình duyệt. WebView2 chỉ được tạo khi cần phát hoặc duyệt YouTube. Không có backend mới. Máy khác cần Windows x64, .NET Framework 4.8, WebView2 Runtime để xem video và OpenSSH Client nếu dùng SSH.
 
-Trang chính Notch và bố cục tùy biến được dựng lại. Ảnh bìa, visualizer, hàng đợi cảnh báo, hiệu ứng thú cưng, chọn màn hình và cách tránh tab chưa giống hệt bản cũ. Những hộp chức năng mở lần đầu có thể mất thêm thời gian. Tính năng thông báo Windows cần được hệ điều hành cấp quyền. Nên giữ bản cũ để đối chiếu.
+Trang chính Notch và bố cục tùy biến được dựng lại. Ảnh bìa, visualizer, hàng đợi cảnh báo, hiệu ứng thú cưng, chọn màn hình và cách tránh tab chưa giống hệt bản cũ. Những hộp chức năng mở lần đầu có thể mất thêm thời gian. Bật thông báo Windows trong Cài đặt và cấp quyền nếu được hỏi. Tin mới hiện 5 giây trên Notch. Rê chuột để giữ tin, bấm thẻ để mở ứng dụng gửi, bấm chuông để xem lại. Với ứng dụng nhắn tin, nút **Trả lời ↗** mở Trung tâm thông báo Windows. Chọn thông báo gốc còn lưu và trả lời nếu ứng dụng có ô nhập. Thông báo riêng ngoài hệ thống Windows sẽ không xuất hiện trên Notch. Nên giữ bản cũ để đối chiếu.
 
 Hình dáng và chuyển động Notch tham khảo [PUW Notch](https://github.com/erikpuw/puw_notch/tree/c198827) của erikpuw. Bản Windows dùng bộ đệm softbuffer 0.4.8 có chỉnh sửa để giữ độ trong suốt từng pixel. Giấy phép MIT của cả hai nằm trong thư mục **licenses**.
 

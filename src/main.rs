@@ -54,6 +54,12 @@ fn root() -> PathBuf {
         .to_path_buf()
 }
 fn base() -> PathBuf {
+    // Keep the Windows AppsFolder registry available when testing with an isolated profile.
+    if let Some(path) = std::env::var_os("MPH_QA_PROFILE") {
+        if std::env::args().any(|s| s == "--qa") {
+            return PathBuf::from(path);
+        }
+    }
     PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap())
 }
 fn profile() -> PathBuf {
@@ -238,6 +244,9 @@ struct App {
     alert: Instant,
     avoid: bool,
     notices: Option<notices::Listener>,
+    sender: Option<String>,
+    pending: std::collections::VecDeque<(Instant, notices::Alert)>,
+    held: bool,
 }
 impl App {
     fn apply(&mut self) {
@@ -340,15 +349,19 @@ impl App {
         self.visible = flag(c, "DashboardEnabled", true);
         win::visible(b.window(), self.visible);
         win::visible(i.window(), flag(c, "NotchEnabled", true));
-        self.notices = if !self.off
-            && flag(c, "NotchEnabled", true)
-            && flag(c, "NotchWindowsNotifications", false)
+        if !self.off && flag(c, "NotchEnabled", true) && flag(c, "NotchWindowsNotifications", false)
         {
-            notices::listen()
+            if self.notices.is_none() {
+                self.notices = notices::listen();
+            }
         } else {
-            None
-        };
-        if !on(c, "YouTube") {
+            self.notices = None;
+            self.pending.clear();
+            if self.sender.is_some() {
+                self.reset_notice();
+            }
+        }
+        if !on(&self.c, "YouTube") {
             self.stop()
         }
         self.position();
@@ -391,6 +404,8 @@ impl App {
         let pet = if i.get_pet() > 0 { 34 } else { 0 };
         let (w, h) = if open {
             (490, i.get_open_height().ceil() as i32)
+        } else if self.sender.is_some() {
+            (402, 80)
         } else if !i.get_notice().is_empty() {
             (278 + pet, 54)
         } else if self.avoid {
@@ -462,6 +477,100 @@ impl App {
                 });
             });
     }
+    fn reset_notice(&mut self) {
+        self.notice.stop();
+        self.held = false;
+        self.sender = None;
+        self.i.set_notice("".into());
+        self.i.set_alert_app("".into());
+        self.i.set_alert_body("".into());
+        self.i.set_alert_logo(Default::default());
+        self.i.set_alert_icon(false);
+        self.i.set_alert_chat(false);
+    }
+    fn expire_after(&self, delay: u64) {
+        self.notice
+            .start(TimerMode::SingleShot, Duration::from_millis(delay), || {
+                with(|a| {
+                    if a.sender.is_some() && ((a.off && a.held) || win::inside(a.i.window())) {
+                        a.held = true;
+                        // The banner may have grown under a stationary mouse, before WM_MOUSEMOVE.
+                        a.expire_after(750);
+                        return;
+                    }
+                    a.dismiss_notice();
+                })
+            })
+    }
+    fn dismiss_notice(&mut self) {
+        self.reset_notice();
+        self.next_alert();
+        if self.sender.is_none() {
+            self.resize(true);
+        }
+    }
+    fn receive_alert(&mut self, alert: notices::Alert) {
+        if self.i.get_panel_title() == "Thông báo" {
+            return;
+        }
+        if self.pending.len() >= 5 {
+            self.pending.pop_front();
+        }
+        self.pending.push_back((Instant::now(), alert));
+        self.next_alert();
+    }
+    fn next_alert(&mut self) {
+        if !self.i.get_notice().is_empty()
+            || !self.i.get_panel_title().is_empty()
+            || self.i.get_picking()
+        {
+            return;
+        }
+        while let Some((time, a)) = self.pending.pop_front() {
+            if time.elapsed() > Duration::from_secs(25) {
+                continue;
+            }
+            if !self.i.get_opened() {
+                self.rest_pet();
+            }
+            let source = format!("{} {}", a.app, a.id).to_lowercase();
+            self.i.set_alert_chat(
+                [
+                    "zalo",
+                    "messenger",
+                    "telegram",
+                    "whatsapp",
+                    "teams",
+                    "slack",
+                    "discord",
+                    "viber",
+                    "signal",
+                    "skype",
+                    "wechat",
+                    "outlook",
+                    "gmail",
+                ]
+                .iter()
+                .any(|k| source.contains(k)),
+            );
+            self.sender = Some(a.id);
+            self.i.set_notice(a.title.into());
+            self.i.set_alert_app(a.app.into());
+            self.i.set_alert_body(a.body.into());
+            if a.icon.len() == 4096 {
+                self.i
+                    .set_alert_logo(slint::Image::from_rgba8_premultiplied(
+                        slint::SharedPixelBuffer::<slint::Rgba8Pixel>::clone_from_slice(
+                            &a.icon, 32, 32,
+                        ),
+                    ));
+                self.i.set_alert_icon(true);
+            }
+            self.resize(true);
+            self.expire_after(5000);
+            break;
+        }
+    }
     fn publish(&mut self, s: &str) {
         if !flag(&self.c, "NotchEnabled", true) {
             return;
@@ -469,15 +578,10 @@ impl App {
         if !self.i.get_opened() {
             self.rest_pet();
         }
+        self.reset_notice();
         self.i.set_notice(s.into());
         self.resize(true);
-        self.notice
-            .start(TimerMode::SingleShot, Duration::from_secs(5), || {
-                with(|a| {
-                    a.i.set_notice("".into());
-                    a.resize(true)
-                })
-            })
+        self.expire_after(5000);
     }
     fn duration(&self) -> i64 {
         let t = &self.c["Timer"];
@@ -675,9 +779,12 @@ impl App {
                 data::vps(self.b.as_weak(), txt(c, "VpsUrl").to_owned())
             }
         }
+        if !self.pending.is_empty() {
+            self.next_alert();
+        }
         self.pet_tick();
         if notch && !self.i.get_opened() {
-            let avoid = flag(c, "NotchAvoidBrowserTabs", true) && win::overlap(self.screen());
+            let avoid = flag(&self.c, "NotchAvoidBrowserTabs", true) && win::overlap(self.screen());
             if avoid != self.avoid {
                 self.avoid = avoid;
                 self.resize(true)
@@ -1033,7 +1140,23 @@ impl App {
             }
             "notch-dpi" => self.resize(false),
             "warm-tools" => self.warm_panel(),
-            "open" | "home" => {
+            "hover" if self.sender.is_some() => {
+                self.leave.stop();
+                self.held = true;
+            }
+            "alert-dismiss" => self.dismiss_notice(),
+            "alert-open" | "alert-reply" => {
+                if let Some(id) = self.sender.take() {
+                    self.reset_notice();
+                    self.action("fold");
+                    if self.off {
+                        eprintln!("qa-action={cmd}");
+                    } else if cmd == "alert-reply" || !win::open_sender(&id) {
+                        win::launch("ms-actioncenter:");
+                    }
+                }
+            }
+            "hover" | "open" | "home" => {
                 self.leave.stop();
                 if cmd == "home" {
                     self.hide_panel();
@@ -1051,7 +1174,15 @@ impl App {
                 .start(TimerMode::SingleShot, Duration::from_millis(170), || {
                     with(|a| {
                         if !win::inside(a.i.window()) {
-                            a.outside_panel()
+                            if a.held {
+                                a.held = false;
+                                if !a.notice.running() {
+                                    a.expire_after(750);
+                                }
+                            }
+                            if a.i.get_opened() {
+                                a.outside_panel()
+                            }
                         }
                     })
                 }),
@@ -1227,6 +1358,13 @@ impl App {
                     win::launch(t)
                 }
             }
+            "qa-notice" if self.off => self.receive_alert(notices::Alert {
+                app: "Zalo".into(),
+                id: "com.vng.zalo".into(),
+                title: "Nhóm thiết kế".into(),
+                body: "Đã cập nhật lịch họp chiều nay.".into(),
+                icon: win::sender_icon("com.vng.zalo"),
+            }),
             s if s.starts_with("toast:") => self.publish(&s[6..]),
             "snapshot" if self.off => {
                 snapshot(self.b.window(), "board");
@@ -1351,6 +1489,9 @@ fn run() -> Result<(), Box<dyn std::error::Error>> {
         alert: Instant::now(),
         avoid: false,
         notices: None,
+        sender: None,
+        pending: Default::default(),
+        held: false,
     };
     app.media(&Value::Null);
     Timer::single_shot(Duration::from_millis(60), move || {
@@ -1391,11 +1532,17 @@ fn main() {
             .status();
         return;
     }
+    // Shell AppsFolder needs COM on the same thread that resolves and opens senders.
+    use windows::Win32::System::Com::{COINIT_APARTMENTTHREADED, CoInitializeEx, CoUninitialize};
+    let com = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
     if let Err(e) = run() {
         let _ = fs::write(profile().join("native-error.log"), e.to_string());
         if !std::env::args().any(|s| s == "--qa") {
             win::error(&e.to_string())
         }
+    }
+    if com {
+        unsafe { CoUninitialize() };
     }
 }
 #[cfg(test)]

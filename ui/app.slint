@@ -263,7 +263,37 @@ component Track inherits Rectangle {
         clicked=>{Skin.action(root.command + round(clamp((self.mouse-x - 5px) / (self.width - 10px),0,1) * 100));}
     }
 }
+component NoticeBanner inherits Rectangle {
+    in property <string> app;
+    in property <string> title;
+    in property <string> body;
+    in property <image> logo;
+    in property <bool> has-logo;
+    in property <bool> chat;
+    height:72px;
+    border-radius:18px;
+    background:hit.has-hover ? Skin.key : transparent;
+    if root.has-logo: Image { x:12px;y:20px;width:32px;height:32px;source:root.logo;image-fit:contain; }
+    if !root.has-logo: NotchIcon {x:17px;icon:"notices";ink:Skin.blue;}
+    Rectangle {x:55px;y:8px;width:parent.width - (root.chat ? 145px : 95px);height:56px;
+        T {x:0;y:0;width:100%;height:16px;text:root.app;color:Skin.blue;font-size:11px;font-weight:600;}
+        T {x:0;y:17px;width:100%;height:20px;text:root.title;font-size:13px;font-weight:600;}
+        T {x:0;y:37px;width:100%;height:19px;text:root.body;font-size:12px;color:Skin.dim;}
+    }
+    hit := TouchArea {mouse-cursor:pointer;clicked=>{Skin.action("alert-open");}}
+    if root.chat: B {x:parent.width - 84px;y:25px;height:26px;width:78px;label:"Trả lời ↗";size:11px;cmd:"alert-reply";ink:Skin.blue;}
+    if root.chat: T {x:parent.width - 84px;y:52px;height:15px;width:78px;font-size:9px;color:Skin.dim;text:"qua Windows";horizontal-alignment:center;}
+    Rectangle {x:parent.width - 36px;y:4px;width:27px;height:25px;border-radius:12px;background:close.has-hover ? Skin.edge : transparent;
+        T {text:"×";color:Skin.dim;font-size:16px;horizontal-alignment:center;}
+        close := TouchArea {height:21px;mouse-cursor:pointer;clicked=>{Skin.action("alert-dismiss");}}
+    }
+}
 export component Island inherits Window {
+    in property <string> alert-app;
+    in property <string> alert-body;
+    in property <image> alert-logo;
+    in property <bool> alert-icon;
+    in property <bool> alert-chat;
     title:"Notch · Native"; no-frame:true;always-on-top:true; background:transparent;
     preferred-width:240px;preferred-height:36px;default-font-family:"Be Vietnam Pro";
     in-out property <bool> opened; in property <bool> docked; in property <bool> attached;
@@ -306,7 +336,7 @@ export component Island inherits Window {
     // The command row and header stay in the same place while just the page changes.
     out property <float> panel-top:commands.length > 0 ? 107 : 45;
     // Home is a single surface. Disabled sections take no space.
-    property <float> music-y:notice == "" ? 4 : 40;
+    property <float> music-y:notice == "" ? 4 : alert-app != "" ? 80 : 40;
     property <float> timer-y:music-y + (show-music ? 134 : 0);
     property <float> ai-y:timer-y + (show-timer ? 71 : 0);
     property <float> quick-y:ai-y + (show-ai ? 34 + 25 * max(1,limits.length) : 0);
@@ -348,7 +378,12 @@ export component Island inherits Window {
         }
         Rectangle {x:0;y:0; width:100%;height:100%;clip:true;
         if root.body-h < 22: Rectangle {width:28px;height:1.5px;border-radius:1px;background:Skin.dim;}
-        if root.compact-opacity > 0: Rectangle {
+        if root.alert-app != "" && root.body-w > 360 && root.body-h > 65 && !root.opened: NoticeBanner {
+            width:380px;y:(parent.height - self.height) / 2;
+            opacity:min(clamp((root.body-w - 360) / 36,0,1),clamp((root.body-h - 65) / 12,0,1));
+            app:root.alert-app;title:root.notice;body:root.alert-body;logo:root.alert-logo;has-logo:root.alert-icon;chat:root.alert-chat;
+        }
+        if root.compact-opacity > 0 && root.alert-app == "": Rectangle {
             width:min(parent.width,root.notice != "" ? 312px : (root.pet > 0 ? 240px : 206px));height:36px;y:(parent.height - self.height) / 2;
             opacity:root.compact-opacity;
             NotchIcon {x:15px;icon:root.notice != "" ? "notices" : "clock";ink:Skin.gold;}
@@ -394,7 +429,8 @@ export component Island inherits Window {
                 if !root.panel-ready: T {height:27px;width:100%;font-size:12px;horizontal-alignment:center;color:Skin.dim;text:"Đang mở…";}
             }
             if !root.picking && !root.in-panel: Rectangle {x:36px;y:root.panel-top * 1px;width:418px;height:parent.height - self.y;
-                if root.notice != "": B {x:0;y:0;label:root.notice;cmd:"notice";height:29px;size:12px;ink:Skin.blue;width:100%;}
+                if root.alert-app != "": NoticeBanner {x:0;y:0;width:100%;app:root.alert-app;title:root.notice;body:root.alert-body;logo:root.alert-logo;has-logo:root.alert-icon;chat:root.alert-chat;}
+                if root.notice != "" && root.alert-app == "": B {x:0;y:0;label:root.notice;cmd:"notice";height:29px;size:12px;ink:Skin.blue;width:100%;}
                 if root.show-music: Rectangle {x:0;y:root.music-y * 1px;width:100%;height:126px;
                     Rectangle {x:0;y:4px;width:118px;height:118px;border-radius:18px;background:@linear-gradient(145deg,#432837,#1b1829,#13131a);clip:true;
                         if root.has-cover: Image {source:root.cover;width:100%;height:100%;image-fit:ImageFit.cover;}
@@ -474,6 +510,6 @@ export component Preferences inherits Window {
         B {x:160px;y:395px;width:158px;height:40px;label:"Vị trí thời tiết";cmd:"location";}
         B {x:328px;y:395px;width:114px;height:40px;label:"VPS · SSH";cmd:"vps";}
         B {x:452px;y:395px;width:220px;height:40px;label:"Tất cả cài đặt   →";cmd:"advanced";ink:Skin.blue;}
-        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.7";color:Skin.dim;font-size:11px;}
+        T {x:23px;y:441px;height:21px;text:"Minh Tâm Đoàn    ·    Rust + Slint    ·    Phiên bản 1.1.8";color:Skin.dim;font-size:11px;}
     }
 }

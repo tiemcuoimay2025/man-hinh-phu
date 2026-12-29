@@ -37,6 +37,51 @@ namespace SecondScreen
             return id;
         }
 
+        internal static bool IsMessaging(WindowsNotice notice)
+        {
+            string source = (notice.App + " " + notice.AppId).ToLowerInvariant();
+            foreach (string name in new[] { "zalo", "messenger", "telegram", "whatsapp", "teams", "slack", "discord", "viber", "signal", "skype", "wechat", "outlook", "gmail" })
+                if (source.Contains(name)) return true;
+            return false;
+        }
+
+        [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+        private struct FileInfo
+        {
+            internal IntPtr Icon;
+            internal int Index;
+            internal uint Attributes;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] internal string Name;
+            [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 80)] internal string Type;
+        }
+        [DllImport("shell32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern IntPtr SHGetFileInfoW(IntPtr item, uint attributes, out FileInfo info, uint size, uint flags);
+        [DllImport("user32.dll")]
+        private static extern bool DestroyIcon(IntPtr icon);
+
+        internal static System.Windows.Media.ImageSource ReadIcon(string id)
+        {
+            IntPtr item;
+            uint ignored;
+            if (id == null || SHParseDisplayName(@"shell:AppsFolder\" + id, IntPtr.Zero, out item, 0, out ignored) < 0 || item == IntPtr.Zero)
+                return null;
+            try
+            {
+                FileInfo file;
+                if (SHGetFileInfoW(item, 0, out file, (uint)Marshal.SizeOf(typeof(FileInfo)), 0x108) == IntPtr.Zero || file.Icon == IntPtr.Zero)
+                    return null;
+                try
+                {
+                    var image = System.Windows.Interop.Imaging.CreateBitmapSourceFromHIcon(file.Icon,
+                        System.Windows.Int32Rect.Empty, System.Windows.Media.Imaging.BitmapSizeOptions.FromEmptyOptions());
+                    image.Freeze();
+                    return image;
+                }
+                finally { DestroyIcon(file.Icon); }
+            }
+            finally { Marshal.FreeCoTaskMem(item); }
+        }
+
         internal static bool OpenSender(WindowsNotice notice)
         {
             string id = Sender(notice);
