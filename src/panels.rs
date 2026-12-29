@@ -71,6 +71,13 @@ impl Panel {
     }
 }
 impl App {
+    pub(super) fn send_telegram_history(&mut self) {
+        if self.panel.requested && self.i.get_panel_title() == "Thông báo" {
+            for stamp in &self.telegram.entries {
+                self.panel.send(&format!("telegram\t{stamp}"));
+            }
+        }
+    }
     pub(super) fn warm_panel(&mut self) {
         if !self.i.get_opened() || self.panel.requested || self.panel.process.is_some() {
             return;
@@ -116,6 +123,7 @@ impl App {
         // shrink-then-grow transition on every switch between utilities.
         self.i.set_panel_ready(false);
         self.i.set_panel_title(label.into());
+        self.send_telegram_history();
         self.i.set_opened(true);
         self.resize(true);
         true
@@ -157,6 +165,14 @@ impl App {
         }
     }
     fn panel_event(&mut self, line: &str) {
+        if line == "history-cleared" {
+            self.telegram.entries.clear();
+            self.pending.clear();
+            if self.sender.is_some() {
+                self.dismiss_notice();
+            }
+            return;
+        }
         if !line.starts_with("panel:") {
             if matches!(
                 line,

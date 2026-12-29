@@ -106,7 +106,7 @@ namespace SecondScreen
             attached = settings.NotchAttached;
             pet = settings.NotchPet >= 0 && settings.NotchPet < pets.Length ? settings.NotchPet : 0;
             slim = Ui.Switch("Thu thành thanh mảnh khi rảnh", settings.NotchSlim);
-            avoidTabs = Ui.Switch("Chỉ thu Notch khi che tab ứng dụng", settings.NotchAvoidBrowserTabs);
+            avoidTabs = Ui.Switch("Tự né tab và nút ứng dụng", settings.NotchAvoidBrowserTabs);
             foreach (var toggle in new[] { dashboardSwitch, notch, notchEdge, windowsNotices, slim, avoidTabs }) toggle.Tag = accent;
             windowsNotices.Content = "Thông báo Windows";
             foreach (var toggle in new[] { dashboardSwitch, notch, windowsNotices }) toggle.FontSize = 13;
@@ -128,7 +128,7 @@ namespace SecondScreen
             Group(form, "Kiểu Notch", Ui.Vertical(choices, Ui.Space(0, 12), slim, Ui.Space(0, 5),
                 Ui.Wrap("Thông báo, Pomodoro và phiên quay đang chạy vẫn hiện khi thanh rảnh.", 12, Ui.Muted),
                 Ui.Space(0, 12), Ui.Rule(), Ui.Space(0, 12), avoidTabs, Ui.Space(0, 5),
-                Ui.Wrap("Áp dụng khi Windows nhận diện được vị trí tab. Bấm xuyên qua vạch mảnh để chọn tab, hoặc dừng chuột ở giữa mép trên nửa giây để mở Notch.", 12, Ui.Muted)));
+                Ui.Wrap("Khi Notch che vùng bấm, vạch mảnh cho phép bấm xuyên xuống dưới. Giữ chuột ở giữa mép trên nửa giây để mở Notch.", 12, Ui.Muted)));
 
             var petChoices = new UniformGrid { Columns = 4, Margin = new Thickness(-4, 0, -4, 0) };
             for (int i = 0; i < pets.Length; i++)

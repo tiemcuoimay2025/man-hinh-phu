@@ -15,6 +15,7 @@ namespace SecondScreen
         public uint Id;
         public DateTimeOffset Time;
         public string App, AppId, Title, Body;
+        public bool PrivatePopup;
     }
 
     internal sealed class WindowsNotices : IDisposable
