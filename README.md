@@ -1,16 +1,16 @@
-# Màn hình phụ 1.1.10
+# Màn hình phụ 1.1.11
 
-[Trang giới thiệu](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.10/Man-hinh-phu-Setup.exe) · [Tải bản portable](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.10/Man-hinh-phu-Native-win-x64.zip) · [Ghi chú và SHA-256](RELEASE-1.1.10.md)
+[Trang giới thiệu](https://tiemcuoimay2025.github.io/man-hinh-phu/) · [Tải bộ cài Windows x64](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.11/Man-hinh-phu-Setup.exe) · [Tải bản portable](https://github.com/tiemcuoimay2025/man-hinh-phu/releases/download/v1.1.11/Man-hinh-phu-Native-win-x64.zip) · [Ghi chú và SHA-256](RELEASE-1.1.11.md)
 
 Dashboard hiển thị lịch âm, thời tiết, Pomodoro, chỉ số máy tính, hạn mức AI, VPS và YouTube. Notch giúp điều khiển nhạc, xem thông báo, dùng Gemini, dịch nội dung và chuyển tệp trong mạng LAN.
 
 ![Trang giới thiệu Màn hình phụ](assets/preview.jpg)
 
-## Có gì mới trong bản 1.1.10?
+## Có gì mới trong bản 1.1.11?
 
-Bật **Tự né tab và nút** trong Cài đặt nhanh để Notch thu thành vạch mảnh khi che vùng cần bấm. Bạn có thể bấm xuyên qua vạch hoặc giữ chuột ở giữa mép trên khoảng nửa giây để mở Notch. Tính năng này hoạt động với cả kiểu nổi và kiểu dính mép.
+**YouTube** đã sửa lỗi khung video đen dù nhạc vẫn phát. Bạn có thể chuyển video giữa Dashboard và Thư viện, ẩn trình phát để nghe nền rồi mở lại.
 
-Thông báo Windows hiện trong 5 giây. Rê chuột để giữ thẻ, bấm để mở ứng dụng gửi. Khi nhận diện được popup riêng của Telegram Desktop, Notch báo có tin mới và lưu thời điểm trong tab **Tin báo**. Nội dung tin nhắn riêng không hiển thị trong trường hợp này.
+**Claude Code** đã sửa lỗi không đọc được hạn mức 5 giờ và tuần khi bấm **Làm mới**. Dashboard giữ số liệu gần nhất còn hiệu lực sau khi mở lại và báo khi không tải được dữ liệu mới.
 
 Giao diện Dashboard, trang chính Notch và cài đặt nhanh sử dụng Rust và Slint. Một số tiện ích vẫn dùng WPF trên .NET Framework 4.8 và được mở theo nhu cầu. WebView2 chỉ chạy khi cần duyệt hoặc phát YouTube. Chọn **Ẩn** để nghe nền hoặc **Dừng và đóng YouTube** từ khay hệ thống để giải phóng trình phát.
 
