@@ -71,6 +71,26 @@ fn read(path: PathBuf) -> Option<Value> {
     let s = fs::read_to_string(path).ok()?;
     serde_json::from_str(s.trim_start_matches('\u{feff}')).ok()
 }
+fn claude_left(sources: &[&Value], week: bool, now: i64) -> Option<f64> {
+    let (percent, reset, span) = if week {
+        ("week_percent", "week_reset", 7 * 86400)
+    } else {
+        ("five_percent", "five_reset", 5 * 3600)
+    };
+    let (time, value, reset) = sources
+        .iter()
+        .filter_map(|s| {
+            let time = s["time"].as_i64()?;
+            let value = s[percent].as_f64()?;
+            (time <= now && (0.0..=100.0).contains(&value)).then_some((
+                time,
+                value,
+                num(s, reset, i64::MAX),
+            ))
+        })
+        .max_by_key(|v| v.0)?;
+    (now < time.saturating_add(span) && now < reset).then_some(value)
+}
 fn load() -> Result<Value, String> {
     let dir = profile();
     fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
@@ -856,17 +876,19 @@ impl App {
         std::thread::spawn(move || {
             let extra = if run { task("refresh") } else { None };
             let limits = if codex { data::codex() } else { None };
-            let claude = read(base().join("ManHinhPhu/claude-quota.json"))
-                .or_else(|| read(profile().join("claude-quota.json")))
-                .unwrap_or_default();
+            let legacy = read(base().join("ManHinhPhu/claude-quota.json")).unwrap_or_default();
+            let cached = read(profile().join("claude-quota.json")).unwrap_or_default();
             let _ = slint::invoke_from_event_loop(move || {
                 with(|a| {
                     a.ai_busy = false;
                     a.b.set_refreshing(false);
                     if let Some(ex) = extra {
                         a.quota = ex
+                    } else if run {
+                        a.quota["ClaudeStatus"] = json!("Chưa đọc được hạn mức · Thử làm mới.");
                     }
                     let c = &a.c;
+                    let now = Utc::now().timestamp();
                     let mut items = vec![];
 
                     for (name, feature, logo, tint) in [
@@ -893,20 +915,15 @@ impl App {
                                 },
                                 if week { "Week" } else { "Five" }
                             );
-                            if let Some(v) = a.quota[&k].as_f64() {
-                                return Some(v);
+                            if feature == "Claude" {
+                                return claude_left(
+                                    &[&legacy, &cached, &a.quota["Claude"]],
+                                    week,
+                                    now,
+                                )
+                                .or_else(|| c[&k].as_f64());
                             }
-                            if feature == "Claude"
-                                && num(&claude, "time", 0) > Utc::now().timestamp() - 604800
-                            {
-                                if let Some(v) = claude
-                                    [if week { "week_percent" } else { "five_percent" }]
-                                .as_f64()
-                                {
-                                    return Some(v);
-                                }
-                            }
-                            c[k].as_f64()
+                            a.quota[&k].as_f64().or_else(|| c[k].as_f64())
                         };
                         let val = |w| {
                             get(w)
@@ -915,7 +932,20 @@ impl App {
                         };
                         let five = val(false);
                         let week = val(true);
-                        let hint = if five < 0 && week < 0 {
+                        let status = txt(&a.quota, "ClaudeStatus");
+                        let hint = if feature == "Claude" && !status.is_empty() {
+                            if five >= 0 || week >= 0 {
+                                "Làm mới lỗi · Đang dùng số liệu đã lưu"
+                            } else {
+                                status
+                            }
+                        } else if feature == "Claude"
+                            && five < 0
+                            && week < 0
+                            && !flag(c, "ClaudeCliEnabled", false)
+                        {
+                            "Bật Claude Code CLI trong Cài đặt"
+                        } else if five < 0 && week < 0 {
                             "Chưa có hạn mức · Làm mới"
                         } else if feature == "Codex" {
                             "Phiên Codex gần nhất"
@@ -1602,6 +1632,17 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn claude_quota_uses_latest_unexpired_measurement_per_window() {
+        let old = json!({"time":100, "five_percent":70, "week_percent":85});
+        let new = json!({"time":180, "five_percent":0, "five_reset":240, "week_percent":66});
+        let sources = [&new, &old];
+        assert_eq!(claude_left(&sources, false, 230), Some(0.));
+        assert_eq!(claude_left(&sources, false, 240), None);
+        assert_eq!(claude_left(&sources, true, 240), Some(66.));
+        assert_eq!(claude_left(&sources, false, 19000), None);
+        assert_eq!(claude_left(&sources, true, 605000), None);
+    }
     #[test]
     fn spring_reversal_and_settling() {
         for hz in [30, 60, 120, 144] {

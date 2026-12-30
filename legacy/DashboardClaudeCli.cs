@@ -33,7 +33,7 @@ namespace SecondScreen
                 string binary = Locate();
                 if (binary == null) return Error("Chưa tìm thấy Claude Code trên Windows.");
                 string directory = TrustedDirectory();
-                if (directory == null) return Error("Mở Claude Code lần đầu trong thư mục làm việc anh tin cậy.");
+                if (directory == null) return Error("Mở Claude Code trong thư mục tin cậy.");
                 using (var terminal = new ConsoleSession(binary, "--restricted --strict-mcp-config --tools \"\" --permission-mode plan", directory))
                 {
                     var elapsed = Stopwatch.StartNew();
@@ -42,12 +42,12 @@ namespace SecondScreen
                     {
                         string screen = terminal.Text();
                         if (screen.IndexOf("Quick safety check", StringComparison.OrdinalIgnoreCase) >= 0)
-                            return Error("Claude Code cần mở một thư mục đã được anh xác nhận tin cậy.");
+                            return Error("Xác nhận thư mục tin cậy trong Claude Code.");
                         if (screen.IndexOf("Claude Code", StringComparison.OrdinalIgnoreCase) >= 0 && Prompt.IsMatch(screen))
                         { ready = true; break; }
                         Thread.Sleep(100);
                     }
-                    if (!ready) return Error("Claude Code chưa mở được dòng lệnh. Kiểm tra đăng nhập Claude trên máy.");
+                    if (!ready) return Error("Kiểm tra đăng nhập trong Claude Code.");
 
                     // Run the built-in display command in a fresh CLI session, with model tools disabled.
                     terminal.Write("/usage\r");
@@ -67,7 +67,7 @@ namespace SecondScreen
                             }
                         }
                         if (screen.IndexOf("Couldn't load usage data", StringComparison.OrdinalIgnoreCase) >= 0)
-                            return Error("Claude Code chưa tải được trang Usage. Kiểm tra mạng hoặc phiên đăng nhập.");
+                            return Error("Lỗi /usage · Kiểm tra mạng và đăng nhập.");
                         Thread.Sleep(130);
                     }
                     return partial == null ? Error("Trang Usage chưa trả về hạn mức của tài khoản.") : new ClaudeCliResult { Snapshot = partial };

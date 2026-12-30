@@ -113,7 +113,12 @@ namespace SecondScreen
             if (handle == IntPtr.Zero) return;
             int dark = IsLight ? 0 : 1, caption = ColorRef(Background.Color), text = ColorRef(Ink.Color);
             DwmSetWindowAttribute(handle, 20, ref dark, sizeof(int));
-            if (window is SettingsWindow || window is YouTubeSearchWindow)
+            if (window is QuickMusic)
+            {
+                int rounded = 2;
+                DwmSetWindowAttribute(handle, 33, ref rounded, sizeof(int));
+            }
+            if (window is SettingsWindow || window is YouTubeSearchWindow || window is QuickMusic)
             {
                 // Suppress the Windows accent outline without replacing the native resize frame.
                 HideAccentBorder(handle);

@@ -169,7 +169,9 @@ namespace SecondScreen
         private readonly TextBlock status;
         private readonly Action<string> remember;
         private readonly Action<string> browseMusic;
-        private WebView2CompositionControl browser;
+        // A dedicated video rectangle can use Edge's child HWND directly. The
+        // composition capture surface can go blank while audio keeps playing.
+        private WebView2 browser;
         private Task browserInitialization;
         private string playerAddress, watchAddress;
         public FrameworkElement SearchBar { get; private set; }
@@ -206,7 +208,7 @@ namespace SecondScreen
 
         private async Task InitializeBrowser()
         {
-            var view = new WebView2CompositionControl { Visibility = Visibility.Hidden };
+            var view = new WebView2 { Visibility = Visibility.Hidden };
             browser = view;
             // WebView2 releases its controller when the window used for initialization closes.
             // Give it the long-lived Dashboard/Notch window, even if the library is open.

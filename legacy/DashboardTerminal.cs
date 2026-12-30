@@ -98,7 +98,7 @@ namespace SecondScreen
                 foreach (System.Collections.DictionaryEntry pair in Environment.GetEnvironmentVariables())
                     variables[(string)pair.Key] = (string)pair.Value;
                 variables["CLAUDE_CODE_SAFE_MODE"] = "1";
-                variables["CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC"] = "1";
+                // /usage needs network access. Respect a user-set traffic policy, but don't impose one.
                 var block = new StringBuilder();
                 foreach (var pair in variables) block.Append(pair.Key).Append('=').Append(pair.Value).Append('\0');
                 var env = Marshal.StringToHGlobalUni(block.ToString());

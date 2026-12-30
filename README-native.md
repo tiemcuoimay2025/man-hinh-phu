@@ -1,6 +1,6 @@
 # Màn hình phụ · Native
 
-Phiên bản 1.1.10 cho Windows x64 · Minh Tâm Đoàn.
+Phiên bản 1.1.11 cho Windows x64 · Minh Tâm Đoàn.
 
 ## Cài đặt và sử dụng
 
@@ -10,7 +10,7 @@ Phiên bản 1.1.10 cho Windows x64 · Minh Tâm Đoàn.
 4. Rê chuột lên Notch để xem YouTube, Pomodoro, hạn mức AI và Mở nhanh cùng trên Trang chủ. Các mục đã tắt trong Cài đặt sẽ ẩn. Bấm biểu tượng hoặc tên tiện ích ở hàng trên để mở, bấm hình ngôi nhà để trở về. Nếu muốn luôn thấy đồng hồ khi có cửa sổ phía sau, tắt **Tự né tab và nút** và **Notch tối giản** trong Cài đặt. Nhấp phải biểu tượng khay để hiện, ẩn, mở hướng dẫn hoặc thoát.
 5. **Ctrl + Alt + N** mở tìm nhanh. Bấm **Thư viện** trên Dashboard để xem thư viện YouTube của anh. Cả hai cửa sổ đều có **Trang chủ** và **Đăng nhập**. Khi YouTube xác nhận đã đăng nhập, nút đổi thành **Tài khoản**. Chọn video, bấm **Ẩn** để tiếp tục nghe nền. Bấm dấu **×** trên bộ phát, **■** ở Notch hoặc **Dừng và đóng YouTube** trong menu khay để kết thúc hẳn. Đóng riêng hộp tìm kiếm khi đang phát sẽ giữ bài đang nghe.
 6. **Ctrl + Alt + G** mở chế độ nói. Giữ phím đến khi thấy báo thu âm rồi thả để gửi. Gemini cần API key của bạn. Có thể gõ, dán văn bản hoặc chọn vùng dịch trong bảng Gemini.
-7. Gạt **Đọc hạn mức CLI thủ công** sang bật nếu chỉ muốn gọi Claude Code và Antigravity khi bấm **Làm mới**. Codex đọc nhật ký cục bộ. Dấu gạch ngang là dữ liệu chưa có.
+7. Bật **Đọc hạn mức CLI thủ công** nếu chỉ muốn gọi Claude Code và Antigravity khi bấm **Làm mới**. Claude Code giữ số liệu gần nhất đến khi từng hạn mức đặt lại. Nếu thấy lỗi, mở Claude Code, kiểm tra lệnh `/usage` rồi bấm **Làm mới**. Codex đọc nhật ký cục bộ.
 
 8. Bật **Thú cưng chuyển động** để thú cưng chớp mắt và chạy nhảy. Mở Notch rồi bấm vào thú cưng để cho ăn. Khi thú cưng chạy ngang, ngày tháng tạm ẩn và tự hiện lại sau khoảng hai giây.
 
