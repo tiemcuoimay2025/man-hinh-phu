@@ -53,7 +53,6 @@ namespace SecondScreen
         public static void CaptureClaude(TextReader input, TextWriter output, string cachePath = null)
         {
             cachePath = cachePath ?? ClaudeCache;
-            string temporary = null;
             try
             {
                 var characters = new char[JsonLimit + 1];
@@ -65,16 +64,37 @@ namespace SecondScreen
                 Quota week = ClaudeWindow(Data.Get(limits, "seven_day"));
                 if (five == null && week == null) { output.WriteLine("Claude"); return; }
 
-                var capture = new Dictionary<string, object> { { "time", DateTimeOffset.UtcNow.ToUnixTimeSeconds() }, { "five_percent", five == null ? null : five.Remaining },
-                    { "five_reset", Epoch(five) }, { "week_percent", week == null ? null : week.Remaining }, { "week_reset", Epoch(week) } };
+                SaveClaude(new UsageSnapshot { Time = DateTimeOffset.UtcNow, Five = five, Week = week }, cachePath);
+                string fiveLabel = five == null ? "" : " | 5h left " + five.Remaining.Value.ToString("0.#", Invariant) + "%";
+                string weekLabel = week == null ? "" : " | 7d left " + week.Remaining.Value.ToString("0.#", Invariant) + "%";
+                output.WriteLine("Claude" + fiveLabel + weekLabel);
+            }
+            catch (Exception error) { if (!SourceError(error)) throw; }
+        }
+
+        internal static object ClaudeData(UsageSnapshot snapshot)
+        {
+            if (snapshot == null) return null;
+            var five = snapshot.Five;
+            var week = snapshot.Week;
+            return new { time = snapshot.Time.ToUnixTimeSeconds(),
+                five_percent = five == null ? null : five.Remaining, five_reset = Epoch(five),
+                week_percent = week == null ? null : week.Remaining, week_reset = Epoch(week) };
+        }
+
+        internal static void SaveClaude(UsageSnapshot snapshot, string cachePath = null)
+        {
+            if (snapshot == null || (snapshot.Five == null && snapshot.Week == null)) return;
+            cachePath = cachePath ?? ClaudeCache;
+            string temporary = null;
+            try
+            {
+                var capture = ClaudeData(snapshot);
                 Directory.CreateDirectory(Path.GetDirectoryName(cachePath));
                 temporary = cachePath + "." + Guid.NewGuid().ToString("N") + ".tmp";
                 File.WriteAllText(temporary, new JavaScriptSerializer().Serialize(capture), new UTF8Encoding(false));
                 if (File.Exists(cachePath)) File.Replace(temporary, cachePath, null);
                 else File.Move(temporary, cachePath);
-                string fiveLabel = five == null ? "" : " | 5h left " + five.Remaining.Value.ToString("0.#", Invariant) + "%";
-                string weekLabel = week == null ? "" : " | 7d left " + week.Remaining.Value.ToString("0.#", Invariant) + "%";
-                output.WriteLine("Claude" + fiveLabel + weekLabel);
             }
             catch (Exception error) { if (!SourceError(error)) throw; }
             finally

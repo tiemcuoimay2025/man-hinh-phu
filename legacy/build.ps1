@@ -1,7 +1,8 @@
 param(
     [string]$ResourceFolder = (Join-Path $PSScriptRoot 'resources'),
     [string]$WebViewSdkFolder = (Join-Path $PSScriptRoot '..\..\work\webview2-sdk'),
-    [string]$QrSdkFolder = (Join-Path $PSScriptRoot '..\..\work\qr-sdk')
+    [string]$QrSdkFolder = (Join-Path $PSScriptRoot '..\..\work\qr-sdk'),
+    [switch]$VideoFrameTest
 )
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -20,7 +21,12 @@ $references = @('System.Net.Http','System.Xaml','WindowsBase','PresentationCore'
 }
 $sources = Get-ChildItem -LiteralPath $PSScriptRoot -File -Filter 'Dashboard*.cs' | ForEach-Object FullName
 $manifest = '/win32manifest:' + (Join-Path $PSScriptRoot 'dashboard.manifest')
-$output = '/out:' + (Join-Path $PSScriptRoot 'Man-hinh-phu.exe')
+$destination = $PSScriptRoot
+if ($VideoFrameTest) {
+    $destination = (New-Item -ItemType Directory -Force (Join-Path $PSScriptRoot '..\bench\out\frames')).FullName
+    $sources += (Join-Path $PSScriptRoot '..\bench\VideoFrames.cs'), '/main:SecondScreen.VideoFrames'
+}
+$output = '/out:' + (Join-Path $destination 'Man-hinh-phu.exe')
 $metrics = '/resource:' + (Join-Path $ResourceFolder 'oracle_metrics.py') + ',OracleMetrics'
 $service = '/resource:' + (Join-Path $ResourceFolder 'man-hinh-phu-vps.service') + ',OracleService'
 $winMetrics = '/resource:' + (Join-Path $ResourceFolder 'windows_metrics.ps1') + ',WindowsMetrics'
@@ -56,4 +62,4 @@ $dropResources = @(('/r:' + $qrDll), ('/resource:' + $qrDll + ',NotchQr'), ('/re
 & (Join-Path $framework 'csc.exe') @dropResources /nologo /target:winexe /platform:x64 /optimize+ /codepage:65001 $manifest $output $metrics $service $winMetrics $nativeIcon $appIcon $coffeeQr $notchLicense $wpfResources @references @webViewReferences $winrtReference @sources
 if ($LASTEXITCODE -ne 0) { throw "C# build failed ($LASTEXITCODE)" }
 $loader = Join-Path $WebViewSdkFolder 'runtimes\win-x64\native\WebView2Loader.dll'
-foreach ($dependency in $webViewAssemblies + $loader) { Copy-Item -LiteralPath $dependency -Destination $PSScriptRoot -Force }
+foreach ($dependency in $webViewAssemblies + $loader) { Copy-Item -LiteralPath $dependency -Destination $destination -Force }

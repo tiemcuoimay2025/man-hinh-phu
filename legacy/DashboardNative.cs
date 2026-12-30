@@ -27,6 +27,20 @@ namespace SecondScreen
         internal static string[] Args;
         static TextWriter pipe;
         static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+        [DllImport("kernel32.dll")] static extern IntPtr GetStdHandle(int id);
+        [DllImport("kernel32.dll")] static extern bool SetStdHandle(int id, IntPtr handle);
+        static ClaudeCliResult ReadClaudeQuota()
+        {
+            // The Rust launcher redirects all three handles. Keep those pipes out
+            // of the interactive pseudoconsole or Claude selects --print mode.
+            var input=GetStdHandle(-10);var output=GetStdHandle(-11);var error=GetStdHandle(-12);
+            try {
+                SetStdHandle(-10,IntPtr.Zero);SetStdHandle(-11,IntPtr.Zero);SetStdHandle(-12,IntPtr.Zero);
+                return ClaudeCli.Read();
+            } finally {
+                SetStdHandle(-10,input);SetStdHandle(-11,output);SetStdHandle(-12,error);
+            }
+        }
         internal static void Send(string s) {
             try { if(pipe!=null){pipe.WriteLine(s);pipe.Flush();} } catch(IOException) {}
         }
@@ -61,9 +75,15 @@ namespace SecondScreen
                 }
                 if(cmd=="refresh"){
                     UsageSnapshot a=null,g=null;
-                    if(config.On(Feature.Claude)&&config.ClaudeCliEnabled)a=ClaudeCli.Read().Snapshot;
+                    ClaudeCliResult claude=null;
+                    if(config.On(Feature.Claude)&&config.ClaudeCliEnabled){
+                        claude=ReadClaudeQuota();
+                        a=claude.Snapshot;
+                        Usage.SaveClaude(a);
+                    }
                     if(config.On(Feature.Antigravity))g=Usage.Antigravity().Snapshot;
-                    Result(new{ClaudeFive=Left(a,false),ClaudeWeek=Left(a,true),GeminiFive=Left(g,false),GeminiWeek=Left(g,true)});return;
+                    Result(new{Claude=Usage.ClaudeData(a),ClaudeStatus=claude==null?null:claude.Status,
+                        GeminiFive=Left(g,false),GeminiWeek=Left(g,true)});return;
                 }
 
                 App=new Application{ShutdownMode=ShutdownMode.OnExplicitShutdown};

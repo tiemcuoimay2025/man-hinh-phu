@@ -40,7 +40,8 @@ namespace SecondScreen
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
             Ui.ThemeWindow(this);
-            AllowsTransparency = true; Background = Brushes.Transparent;
+            // "Xem tại đây" hosts the same child HWND as the dashboard player.
+            Background = Ui.Card;
             Resources[typeof(ScrollBar)] = SettingsWindow.CreateScrollStyle();
             input = new TextBox { BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(1),
                 MaxLength = 2000, Foreground = Ui.Ink, CaretBrush = Ui.Ink, FontFamily = Ui.AppFont, FontSize = 14,
